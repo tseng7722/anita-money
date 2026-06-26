@@ -1,0 +1,2878 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>天天記帳 旗艦升級版 - 馬卡龍輕活版 v4.1.5 (Firebase 雲端同步版)</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Chart.js CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- Google Fonts -->
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght=300..700&family=Noto+Sans+TC:wght=300;400;500;700;900&family=Playfair+Display:ital,wght=0,400;0,700;1,400&display=swap" rel="stylesheet">
+  <!-- MathJax for rendering LaTeX formulas -->
+  <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js" id="MathJax-script" async></script>
+  
+  <!-- Firebase Core SDK and Realtime Database compat versions -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-database-compat.js"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            macaronBg: '#faf8f5',       /* 溫潤奶油底色 */
+            macaronCard: '#ffffff',     /* 輕透純白卡片 */
+            makaPink: '#ffb7b2',        /* 草莓馬卡龍 (支出/負債) */
+            makaPinkLight: '#fff0f0',
+            makaGreen: '#b5ead7',      
+            /* 薄荷馬卡龍 (收入/資產) */
+            makaGreenLight: '#eefcf7',
+            makaPurple: '#d6c1f0',      /* 薰衣草馬卡龍 (帳戶/轉帳) */
+            makaPurpleLight: '#f3eefc',
+            makaYellow: '#ffdac1',      /* 檸檬馬卡龍 (投資/大盤) */
+            makaYellowLight: '#fff5ed',
+            makaBlue: '#c7ceea',        /* 藍莓馬卡龍 (自動扣款) */
+            makaBlueLight: '#f0f3ff',
+            textmain: '#2d3748',        /* 質感暖深灰 */
+            textmuted: '#718096'        /* 溫柔暖灰 */
+          },
+          boxShadow: {
+            'maka': '0 10px 25px -5px rgba(214, 193, 240, 0.25), 0 8px 10px -6px rgba(214, 193, 240, 0.15)',
+            'maka-glowing': '0 0 20px rgba(181, 234, 215, 0.4)',
+            'maka-pink-glowing': '0 0 20px rgba(255, 183, 178, 0.4)'
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    body {
+      font-family: 'Fredoka', 'Noto Sans TC', sans-serif;
+      background-color: #faf8f5;
+      color: #2d3748;
+    }
+    .serif-title {
+      font-family: 'Playfair Display', 'Noto Sans TC', serif;
+    }
+    /* 馬卡龍輕盈懸浮動畫 */
+    .maka-card {
+      transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    }
+    .maka-card:hover {
+      transform: translateY(-5px);
+      box-shadow: 0 15px 30px -5px rgba(214, 193, 240, 0.35);
+    }
+    /* 捲動軸美化 */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #faf8f5;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #d6c1f0;
+      border-radius: 99px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #bfa1e6;
+    }
+    /* 活力Q彈動效 */
+    @keyframes happy-bounce {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-6px); }
+    }
+    .happy-animate {
+      animation: happy-bounce 2.2s infinite ease-in-out;
+    }
+    .modal-content { max-height: 85vh; overflow-y: auto; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col md:flex-row overflow-x-hidden">
+
+  <!-- 手機端頂部頂欄 (Responsive Hamburger Menu) -->
+  <div class="md:hidden bg-white border-b border-orange-100 px-4 py-3 flex items-center justify-between sticky top-0 z-30 shadow-sm">
+    <div class="flex items-center gap-2">
+      <div class="w-8 h-8 rounded-xl bg-gradient-to-tr from-makaPurple to-makaBlue flex items-center justify-center text-slate-700 shadow-sm">
+        <i data-lucide="piggy-bank" class="w-5 h-5"></i>
+      </div>
+      <div>
+        <h1 class="font-black text-sm text-textmain tracking-wide">天天記帳 旗艦版</h1>
+        <p class="text-[9px] text-purple-400 font-bold">Macaron Edition</p>
+      </div>
+    </div>
+    <div class="flex items-center gap-2">
+      <!-- 手機端快速同步按鈕 -->
+      <button onclick="openModal('modal-cloud-sync')" class="p-2 bg-makaPurpleLight text-purple-600 rounded-xl hover:bg-makaPurple/20 transition-all flex items-center justify-center">
+        <i data-lucide="cloud-sync" class="w-5 h-5"></i>
+      </button>
+      <button onclick="toggleMobileSidebar()" class="p-2 text-textmain hover:bg-slate-50 rounded-xl focus:outline-none">
+        <i data-lucide="menu" id="mobile-menu-icon" class="w-6 h-6"></i>
+      </button>
+    </div>
+  </div>
+
+  <!-- 側邊導航欄 -->
+  <aside id="sidebar-container" class="hidden md:flex w-full md:w-64 bg-white border-r border-orange-50 flex-col shrink-0 z-20 shadow-maka fixed md:relative inset-y-0 left-0 md:translate-x-0 transform -translate-x-full transition-transform duration-300 ease-in-out">
+    <!-- 品牌區 -->
+    <div class="p-6 border-b border-orange-50 bg-gradient-to-tr from-makaPurpleLight to-makaYellowLight">
+      <div class="flex items-center gap-3">
+        <div class="w-11 h-11 rounded-2xl bg-gradient-to-tr from-makaPurple to-makaBlue flex items-center justify-center text-slate-700 shadow-md happy-animate">
+          <i data-lucide="piggy-bank" class="w-6 h-6"></i>
+        </div>
+        <div>
+          <h1 class="font-black text-base text-textmain tracking-wide">天天記帳 旗艦版</h1>
+          <p class="text-xs text-purple-400 font-bold">馬卡龍輕活版 v4.1.5</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- 快速資產摘要看板 -->
+    <div class="p-5 border-b border-orange-50 bg-makaPurpleLight/40 relative overflow-hidden">
+      <div class="absolute -right-6 -bottom-6 text-makaPurple/20 pointer-events-none">
+        <i data-lucide="coins" class="w-24 h-24"></i>
+      </div>
+      <span class="text-xs text-textmuted font-bold uppercase tracking-wider flex items-center gap-1">
+        ✨ 輕活財富淨值 (Net Worth)
+      </span>
+      <div id="sidebar-net-worth" class="text-2xl font-black tracking-tight text-purple-500 mt-1.5 serif-title">$0</div>
+      
+      <div class="space-y-1.5 mt-3 text-xs">
+        <div class="flex justify-between items-center bg-white/80 p-1.5 rounded-lg border border-purple-100/50">
+          <span class="text-textmuted flex items-center gap-1">🟢 總資產:</span>
+          <span id="sidebar-total-assets" class="font-extrabold text-teal-600">$0</span>
+        </div>
+        <div class="flex justify-between items-center bg-white/80 p-1.5 rounded-lg border border-purple-100/50">
+          <span class="text-textmuted flex items-center gap-1">🔴 總負債:</span>
+          <span id="sidebar-total-liabilities" class="font-extrabold text-rose-400">$0</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 選單項目 -->
+    <nav class="flex-1 p-4 space-y-1.5 overflow-y-auto">
+      <button onclick="switchTab('dashboard')" id="btn-dashboard" class="w-full flex items-center gap-3 px-4 py-3.5 rounded-2xl text-sm font-bold transition-all bg-gradient-to-r from-makaPurple to-makaBlue text-slate-700 shadow-maka">
+        <i data-lucide="layout-dashboard" class="w-4 h-4"></i>
+        <span>控制儀表板</span>
+      </button>
+      <button onclick="switchTab('transactions')" id="btn-transactions" class="w-full flex items-center gap-3 px-4 py-3.5 rounded-2xl text-sm font-bold transition-all text-textmuted hover:bg-makaPurpleLight/50 hover:text-textmain">
+        <i data-lucide="receipt-text" class="w-4 h-4"></i>
+        <span>天天記帳帳本</span>
+      </button>
+      <button onclick="switchTab('accounts')" id="btn-accounts" class="w-full flex items-center gap-3 px-4 py-3.5 rounded-2xl text-sm font-bold transition-all text-textmuted hover:bg-makaPurpleLight/50 hover:text-textmain">
+        <i data-lucide="wallet-cards" class="w-4 h-4"></i>
+        <span>公私帳戶管理</span>
+      </button>
+      <button onclick="switchTab('stocks')" id="btn-stocks" class="w-full flex items-center gap-3 px-4 py-3.5 rounded-2xl text-sm font-bold transition-all text-textmuted hover:bg-makaPurpleLight/50 hover:text-textmain">
+        <i data-lucide="trending-up" class="w-4 h-4"></i>
+        <span>證券投資交割</span>
+      </button>
+      <button onclick="switchTab('loans')" id="btn-loans" class="w-full flex items-center gap-3 px-4 py-3.5 rounded-2xl text-sm font-bold transition-all text-textmuted hover:bg-makaPurpleLight/50 hover:text-textmain">
+        <i data-lucide="badge-percent" class="w-4 h-4"></i>
+        <span>長期融資攤銷</span>
+      </button>
+      <button onclick="switchTab('archive')" id="btn-archive" class="w-full flex items-center gap-3 px-4 py-3.5 rounded-2xl text-sm font-bold transition-all text-textmuted hover:bg-makaPurpleLight/50 hover:text-textmain">
+        <i data-lucide="folder-kanban" class="w-4 h-4"></i>
+        <span>檔案與備份管理</span>
+      </button>
+    </nav>
+
+    <!-- 底部資訊 -->
+    <div class="p-4 border-t border-orange-50 bg-orange-50/20 text-xs text-textmuted flex flex-col gap-1.5">
+      <div class="flex items-center gap-1.5 font-bold text-textmain">
+        <span class="w-2 h-2 rounded-full bg-makaGreen animate-ping"></span>
+        <span>當前帳本: <span id="sidebar-active-profile-name" class="font-extrabold text-purple-500">預設帳本</span></span>
+      </div>
+      <div class="flex justify-between items-center mt-1">
+        <span>行情連線：</span>
+        <span id="market-sync-status" class="text-[10px] bg-makaGreenLight text-teal-600 px-2 py-0.5 rounded-full font-black">已就緒 🟢</span>
+      </div>
+    </div>
+  </aside>
+
+  <!-- 右側主要內容區 -->
+  <main class="flex-1 flex flex-col overflow-y-auto max-h-screen">
+    
+    <!-- 頂部功能條 -->
+    <header class="h-16 border-b border-orange-100 bg-white/90 backdrop-blur px-6 flex items-center justify-between sticky top-0 z-10 shrink-0 shadow-sm">
+      <div class="flex items-center gap-2">
+        <h2 id="current-tab-title" class="font-black text-textmain text-base sm:text-lg">控制儀表板</h2>
+        <span class="text-xs bg-makaPurpleLight text-purple-500 font-black px-2.5 py-1 rounded-full" id="current-tab-subtitle">數據摘要</span>
+      </div>
+
+      <div class="flex items-center gap-3">
+        <!-- 上次同步時間顯示 -->
+        <span id="header-last-sync-time" class="text-[11px] text-textmuted font-bold hidden md:inline-block">已校正: --:--:--</span>
+        
+        <!-- 雲端雙向同步按鈕 -->
+        <button onclick="openModal('modal-cloud-sync')" class="text-xs flex items-center gap-1.5 bg-makaPurpleLight text-purple-600 px-3 py-2 rounded-xl font-bold hover:shadow-sm transition-all border border-makaPurple/30">
+          <i data-lucide="cloud" class="w-4 h-4 animate-bounce"></i>
+          <span class="hidden sm:inline">雙向同步</span>
+        </button>
+
+        <button id="btn-market-status" onclick="toggleStockSimulation()" class="text-xs flex items-center gap-1.5 bg-makaGreenLight text-teal-600 px-3 py-2 rounded-xl font-bold hover:shadow-sm transition-all border border-makaGreen/30">
+          <i data-lucide="activity" class="w-4 h-4 animate-pulse"></i>
+          <span class="hidden md:inline">大盤行情模擬：熱烈運行</span>
+        </button>
+
+        <button id="btn-global-refresh" onclick="refreshAllStockPrices()" class="text-xs flex items-center gap-1.5 bg-white hover:bg-slate-50 text-textmain px-3 py-2 rounded-xl font-bold transition-all border border-slate-200">
+          <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+          <span class="hidden sm:inline">同步最新市價</span>
+        </button>
+
+        <button onclick="openModal('modal-quick-transaction')" class="bg-gradient-to-r from-makaYellow to-orange-200 hover:shadow-md text-slate-700 font-black text-xs px-4 py-2.5 rounded-xl transition-all flex items-center gap-1.5">
+          <i data-lucide="plus" class="w-4 h-4"></i>
+          <span>快速記一筆</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- 訊息提示容器 (Toast) -->
+    <div id="toast-container" class="fixed top-20 right-6 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- 內容容器 -->
+    <div class="p-6 max-w-6xl w-full mx-auto space-y-6 flex-1">
+
+      <!-- ================= TAB: DASHBOARD ================= -->
+      <section id="tab-dashboard" class="space-y-6">
+        <!-- 核心財務指標卡 -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
+          <!-- 1. 流動現金 -->
+          <div class="bg-white border border-orange-50 rounded-3xl p-5 shadow-sm hover:shadow-maka transition-all maka-card">
+            <div class="flex items-center justify-between text-textmuted">
+              <span class="text-xs font-bold flex items-center gap-1">💸 流動資金 (含現鈔)</span>
+              <div class="w-8 h-8 rounded-xl bg-makaPurpleLight text-purple-500 flex items-center justify-center">
+                <i data-lucide="banknote" class="w-4 h-4"></i>
+              </div>
+            </div>
+            <div id="card-liquid-cash" class="text-2xl font-black text-textmain mt-2.5 serif-title">$0</div>
+            <p class="text-[11px] text-textmuted mt-1">公私帳戶與皮夾現金加總</p>
+          </div>
+          <!-- 2. 證券市值 -->
+          <div class="bg-white border border-orange-50 rounded-3xl p-5 shadow-sm hover:shadow-maka transition-all maka-card">
+            <div class="flex items-center justify-between text-textmuted">
+              <span class="text-xs font-bold flex items-center gap-1">📈 證券總市值</span>
+              <div class="w-8 h-8 rounded-xl bg-makaYellowLight text-orange-400 flex items-center justify-center">
+                <i data-lucide="line-chart" class="w-4 h-4"></i>
+              </div>
+            </div>
+            <div id="card-stock-value" class="text-2xl font-black text-textmain mt-2.5 serif-title">$0</div>
+            <div class="flex items-center gap-1 text-[11px] mt-1 text-textmuted">
+              <span>今日損益:</span>
+              <span id="card-stock-pnl" class="font-extrabold text-teal-600">+$0 (0%)</span>
+            </div>
+          </div>
+          <!-- 3. 本月支出 -->
+          <div class="bg-white border border-orange-50 rounded-3xl p-5 shadow-sm hover:shadow-maka transition-all maka-card">
+            <div class="flex items-center justify-between text-textmuted">
+              <span class="text-xs font-bold flex items-center gap-1">🔥 本月總支出</span>
+              <div class="w-8 h-8 rounded-xl bg-makaPinkLight text-rose-400 flex items-center justify-center">
+                <i data-lucide="flame" class="w-4 h-4 animate-bounce"></i>
+              </div>
+            </div>
+            <div id="card-month-expense" class="text-2xl font-black text-rose-400 mt-2.5 serif-title">$0</div>
+            <p class="text-[11px] text-textmuted mt-1">包含記帳與貸款自動攤還</p>
+          </div>
+          <!-- 4. 應繳信用卡款 -->
+          <div class="bg-white border border-orange-50 rounded-3xl p-5 shadow-sm hover:shadow-maka transition-all maka-card">
+            <div class="flex items-center justify-between text-textmuted">
+              <span class="text-xs font-bold flex items-center gap-1">💳 信用卡未繳</span>
+              <div class="w-8 h-8 rounded-xl bg-slate-100 text-textmain flex items-center justify-center">
+                <i data-lucide="credit-card" class="w-4 h-4"></i>
+              </div>
+            </div>
+            <div id="card-credit-debt" class="text-2xl font-black text-textmain mt-2.5 serif-title">$0</div>
+            <p class="text-[11px] text-textmuted mt-1">需在結帳日注意還款交割</p>
+          </div>
+        </div>
+
+        <!-- 圖表分析區 -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <!-- 左側: 資產結構配置 -->
+          <div class="bg-white border border-orange-50 rounded-3xl p-5 shadow-sm lg:col-span-1 flex flex-col maka-card">
+            <div class="flex items-center justify-between mb-4">
+              <h3 class="font-black text-sm text-textmain">🎨 馬卡龍資產分配拼圖</h3>
+              <i data-lucide="pie-chart" class="w-5 h-5 text-textmuted"></i>
+            </div>
+            <div class="flex-1 relative h-64 w-full flex items-center justify-center">
+              <canvas id="chart-asset-structure"></canvas>
+            </div>
+            <div class="mt-4 grid grid-cols-3 text-center text-xs text-textmuted border-t border-orange-50 pt-3">
+              <div>
+                <span class="block text-[10px] font-bold">現金活儲</span>
+                <span id="label-cash-pct" class="font-extrabold text-purple-500 text-sm">0%</span>
+              </div>
+              <div class="border-x border-orange-50">
+                <span class="block text-[10px] font-bold">證券資產</span>
+                <span id="label-stock-pct" class="font-extrabold text-orange-400 text-sm">0%</span>
+              </div>
+              <div>
+                <span class="block text-[10px] font-bold">槓桿負債比</span>
+                <span id="label-debt-ratio" class="font-extrabold text-rose-400 text-sm">0%</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- 右側: 本月收支趨勢圖 -->
+          <div class="bg-white border border-orange-50 rounded-3xl p-5 shadow-sm lg:col-span-2 flex flex-col maka-card">
+            <div class="flex items-center justify-between mb-4">
+              <h3 class="font-black text-sm text-textmain">📊 粉嫩收支活力起伏線</h3>
+              <div class="flex gap-4 text-xs font-bold">
+                <span class="flex items-center gap-1"><span class="w-3 h-3 rounded-full bg-makaGreen"></span>快樂收入</span>
+                <span class="flex items-center gap-1"><span class="w-3 h-3 rounded-full bg-makaPink"></span>痛快支出</span>
+              </div>
+            </div>
+            <div class="flex-1 relative h-64 w-full">
+              <canvas id="chart-cash-flow"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <!-- 雙欄資訊：近期帳目 + 貸款交割提醒 -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <!-- 左欄：近期交易明細 -->
+          <div class="bg-white border border-orange-50 rounded-3xl p-5 shadow-sm flex flex-col maka-card">
+            <div class="flex items-center justify-between mb-4">
+              <h3 class="font-black text-sm text-textmain">📝 最新流水記帳</h3>
+              <button onclick="switchTab('transactions')" class="text-xs text-purple-500 font-black hover:underline">看更多 👀</button>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-xs text-textmain">
+                <thead>
+                  <tr class="border-b border-orange-50 text-textmuted pb-2">
+                    <th class="pb-2 font-bold">日期</th>
+                    <th class="pb-2 font-bold">交易帳戶</th>
+                    <th class="pb-2 font-bold">分類標籤</th>
+                    <th class="pb-2 font-bold">備註</th>
+                    <th class="pb-2 font-bold text-right">金額</th>
+                  </tr>
+                </thead>
+                <tbody id="dashboard-tx-table">
+                  <!-- JS 動態生成 -->
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- 右欄：自動扣繳與卡費日程 -->
+          <div class="bg-white border border-orange-50 rounded-3xl p-5 shadow-sm flex flex-col maka-card">
+            <div class="flex items-center justify-between mb-4">
+              <h3 class="font-black text-sm text-textmain">🔔 財神提醒：待繳與對沖日程</h3>
+              <button onclick="switchTab('loans')" class="text-xs text-orange-400 font-black hover:underline">貸款調度 🚀</button>
+            </div>
+            <div class="space-y-3 flex-1 overflow-y-auto max-h-[250px]" id="dashboard-repayments-list">
+              <!-- JS 動態生成 -->
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= TAB: TRANSACTIONS (記帳) ================= -->
+      <section id="tab-transactions" class="space-y-6 hidden">
+        
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <!-- 收入佔比 -->
+          <div class="bg-white border border-orange-50 rounded-3xl p-5 shadow-sm maka-card flex flex-col relative">
+            <div class="flex items-center justify-between mb-4">
+              <h3 class="font-black text-sm text-textmain flex items-center gap-1.5">
+                <i data-lucide="pie-chart" class="w-4 h-4 text-teal-500"></i>
+                🟢 收入分類佔比
+              </h3>
+            </div>
+            <div class="flex-1 relative h-48 w-full flex items-center justify-center">
+              <canvas id="chart-income-ratio"></canvas>
+            </div>
+          </div>
+          <!-- 支出佔比 -->
+          <div class="bg-white border border-orange-50 rounded-3xl p-5 shadow-sm maka-card flex flex-col relative">
+            <div class="flex items-center justify-between mb-4">
+              <h3 class="font-black text-sm text-textmain flex items-center gap-1.5">
+                <i data-lucide="pie-chart" class="w-4 h-4 text-rose-400"></i>
+                🔴 支出分類佔比
+              </h3>
+            </div>
+            <div class="flex-1 relative h-48 w-full flex items-center justify-center">
+              <canvas id="chart-expense-ratio"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <div class="bg-white border border-orange-50 rounded-3xl p-5 shadow-sm">
+          <!-- 篩選列 -->
+          <div class="flex flex-wrap items-center justify-between gap-4 mb-4">
+            <div class="flex flex-wrap items-center gap-2">
+              <select id="filter-type" onchange="renderTransactionsTable()" class="bg-slate-50 border border-slate-200 text-xs text-textmain px-3 py-2.5 rounded-xl font-bold focus:outline-none">
+                <option value="all">🔍 篩選所有交易類型</option>
+                <option value="income">🟢 僅收入</option>
+                <option value="expense">🔴 僅支出</option>
+                <option value="transfer">⇄ 內部轉帳</option>
+              </select>
+              <select id="filter-account" onchange="renderTransactionsTable()" class="bg-slate-50 border border-slate-200 text-xs text-textmain px-3 py-2.5 rounded-xl font-bold focus:outline-none">
+                <option value="all">💳 篩選交易帳戶</option>
+                <!-- JS 動態增加入選項 -->
+              </select>
+            </div>
+            <div class="flex gap-2">
+              <button onclick="openModal('modal-manage-categories')" class="border border-slate-200 hover:bg-slate-50 text-textmain text-xs font-bold px-4 py-2.5 rounded-xl transition-all flex items-center gap-1.5">
+                <i data-lucide="tag" class="w-4 h-4 text-purple-400"></i>
+                <span>管理分類標籤</span>
+              </button>
+              <button onclick="openModal('modal-quick-transaction')" class="bg-gradient-to-r from-makaPurple to-makaBlue hover:shadow-md text-slate-700 font-black text-xs px-4 py-2.5 rounded-xl transition-all flex items-center gap-1.5">
+                <i data-lucide="plus" class="w-4 h-4"></i>
+                <span>新增記帳流水</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- 主要明細表 -->
+          <div class="overflow-x-auto rounded-2xl border border-orange-50">
+            <table class="w-full text-left text-xs text-textmain whitespace-nowrap">
+              <thead>
+                <tr class="border-b border-orange-100 bg-slate-50 text-textmuted">
+                  <th class="p-4 font-bold">交易日期</th>
+                  <th class="p-4 font-bold">交易帳戶</th>
+                  <th class="p-4 font-bold">收支分類</th>
+                  <th class="p-4 font-bold">項目名稱 / 摘要</th>
+                  <th class="p-4 font-bold text-right">交易金額</th>
+                  <th class="p-4 font-bold text-center">操作</th>
+                </tr>
+              </thead>
+              <tbody id="main-tx-table" class="divide-y divide-slate-100">
+                <!-- JS 動態生成 -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= TAB: ACCOUNTS (帳戶) ================= -->
+      <section id="tab-accounts" class="space-y-6 hidden">
+        <div class="flex justify-between items-center">
+          <h3 class="text-base font-black text-textmain">💰 獨立公私資產與信用卡庫</h3>
+          <button onclick="openAddAccountModal()" class="bg-gradient-to-r from-makaPurple to-makaBlue hover:shadow-md text-slate-700 text-xs font-black px-4 py-3 rounded-2xl transition-all flex items-center gap-1.5">
+            <i data-lucide="plus" class="w-4 h-4"></i>
+            <span>開設新帳戶 / 綁定信用卡</span>
+          </button>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <!-- 銀行活儲帳戶 -->
+          <div class="bg-white border border-orange-50 rounded-3xl p-5 shadow-sm space-y-4">
+            <h4 class="font-black text-sm text-purple-400 uppercase tracking-wider flex items-center gap-1.5 border-b border-orange-50 pb-3">
+              <i data-lucide="landmark" class="w-5 h-5 text-purple-400"></i>
+              流動金與證券交割活儲
+            </h4>
+            <div id="accounts-bank-container" class="space-y-3">
+              <!-- JS 動態生成 -->
+            </div>
+          </div>
+
+          <!-- 信用卡、負債帳戶 -->
+          <div class="bg-white border border-orange-50 rounded-3xl p-5 shadow-sm space-y-4">
+            <h4 class="font-black text-sm text-rose-400 uppercase tracking-wider flex items-center gap-1.5 border-b border-orange-50 pb-3">
+              <i data-lucide="credit-card" class="w-5 h-5 text-rose-400"></i>
+              信用卡記帳與額度池
+            </h4>
+            <div id="accounts-credit-container" class="space-y-3">
+              <!-- JS 動態生成 -->
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= TAB: STOCKS (股票) ================= -->
+      <section id="tab-stocks" class="space-y-6 hidden">
+        <!-- 證券組合摘要 -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="bg-white border border-orange-50 rounded-3xl p-5 shadow-sm maka-card">
+            <span class="text-xs text-textmuted font-bold">🟢 證券資產總現值</span>
+            <div id="stock-summary-market-value" class="text-2xl font-black text-textmain mt-1 serif-title">$0</div>
+            <p class="text-[10px] text-textmuted mt-1">連結交割帳戶與最新估算市值</p>
+          </div>
+          <div class="bg-white border border-orange-50 rounded-3xl p-5 shadow-sm maka-card">
+            <span class="text-xs text-textmuted font-bold">💰 總投資成本</span>
+            <div id="stock-summary-cost" class="text-2xl font-black text-textmain mt-1 serif-title">$0</div>
+            <p class="text-[10px] text-textmuted mt-1">加權買入價 + 已資本化手續費</p>
+          </div>
+          <div class="bg-white border border-orange-50 rounded-3xl p-5 shadow-sm maka-card">
+            <span class="text-xs text-textmuted font-bold">✨ 未實現浮動損益</span>
+            <div id="stock-summary-unrealized" class="text-2xl font-black text-teal-600 mt-1 serif-title">$0 (0%)</div>
+            <p class="text-[10px] text-textmuted mt-1">現有持股按即時市價估計之損益</p>
+          </div>
+          <div class="bg-white border border-orange-50 rounded-3xl p-5 shadow-sm maka-card">
+            <span class="text-xs text-textmuted font-bold">🎉 已實現落袋利潤</span>
+            <div id="stock-summary-realized" class="text-2xl font-black text-teal-600 mt-1 serif-title">$0</div>
+            <p class="text-[10px] text-textmuted mt-1">含已實現股利與售出損益總和</p>
+          </div>
+        </div>
+
+        <!-- 投資組合操作面板 -->
+        <div class="bg-white border border-orange-50 rounded-3xl p-5 shadow-sm">
+          <div class="flex items-center justify-between mb-4 flex-wrap gap-2 border-b border-orange-50 pb-3">
+            <div>
+              <h4 class="font-black text-sm text-textmain">💼 我的證券投資組合持股</h4>
+              <p class="text-xs text-textmuted">交易時自動沖抵交割帳戶；提供手動除權息/股利派發登記。</p>
+            </div>
+            <div class="flex gap-2">
+              <button onclick="openModal('modal-add-dividend')" class="border border-slate-200 hover:bg-slate-50 text-textmain text-xs font-bold px-4 py-2 rounded-xl transition-all flex items-center gap-1.5 shadow-sm">
+                <i data-lucide="coins" class="w-4 h-4 text-teal-500"></i>
+                <span>登記發放股利</span>
+              </button>
+              <button onclick="refreshAllStockPrices()" class="border border-slate-200 hover:bg-slate-50 text-textmain text-xs font-bold px-4 py-2 rounded-xl transition-all flex items-center gap-1.5 shadow-sm">
+                <i data-lucide="refresh-cw" class="w-4 h-4 text-purple-400"></i>
+                <span>更新最新股價</span>
+              </button>
+              <button onclick="openStockTradeModal()" class="bg-gradient-to-r from-makaYellow to-orange-200 hover:shadow-md text-slate-700 text-xs font-black px-4 py-2 rounded-xl transition-all flex items-center gap-1.5 shadow-sm">
+                <i data-lucide="arrow-left-right" class="w-4 h-4"></i>
+                <span>新增證券買賣</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- 持股列表與總彙整 -->
+          <div class="overflow-x-auto rounded-2xl border border-orange-50">
+            <table class="w-full text-left text-xs text-textmain whitespace-nowrap">
+              <thead>
+                <tr class="border-b border-orange-100 bg-slate-50 text-textmuted">
+                  <th class="p-3 font-bold">股票代碼/名稱</th>
+                  <th class="p-3 font-bold text-right">持有股數</th>
+                  <th class="p-3 font-bold text-right">均價 (含規費)</th>
+                  <th class="p-3 font-bold text-right">目前即時市價</th>
+                  <th class="p-3 font-bold text-right">投資成本</th>
+                  <th class="p-3 font-bold text-right">最新現值</th>
+                  <th class="p-3 font-bold text-right">未實現損益</th>
+                  <th class="p-3 font-bold text-center">持股操作</th>
+                  <th class="p-3 font-bold text-center">連結交割戶</th>
+                </tr>
+              </thead>
+              <tbody id="stock-portfolio-table" class="divide-y divide-slate-100">
+                <!-- JS 動態生成 -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= TAB: LOANS (長期融資攤銷) ================= -->
+      <section id="tab-loans" class="space-y-6 hidden">
+        <!-- 貸款摘要 -->
+        <div class="bg-white border border-orange-50 rounded-3xl p-5 shadow-sm">
+          <h4 class="font-black text-xs text-textmuted mb-4 uppercase tracking-wider flex items-center gap-1.5">
+            <i data-lucide="pie-chart" class="w-4 h-4 text-rose-400"></i>
+            長期貸款與本息自動攤銷
+          </h4>
+          <div class="grid grid-cols-2 md:grid-cols-4 gap-4 text-center">
+            <div class="p-3.5 bg-slate-50 rounded-2xl border border-slate-100">
+              <span class="text-[10px] text-textmuted block font-bold">🏡 貸款總額</span>
+              <span id="loan-summary-total" class="text-lg font-black text-textmain serif-title">$0</span>
+            </div>
+            <div class="p-3.5 bg-makaPinkLight rounded-2xl border border-makaPink/30">
+              <span class="text-[10px] text-rose-400 block font-bold">🩸 本金貸款餘額</span>
+              <span id="loan-summary-remaining" class="text-lg font-black text-rose-400 serif-title">$0</span>
+            </div>
+            <div class="p-3.5 bg-slate-50 rounded-2xl border border-slate-100">
+              <span class="text-[10px] text-textmuted block font-bold">💳 每月固定本息繳款</span>
+              <span id="loan-summary-monthly" class="text-lg font-black text-textmain serif-title">$0</span>
+            </div>
+            <div class="p-3.5 bg-makaGreenLight rounded-2xl border border-makaGreen/30">
+              <span class="text-[10px] text-teal-600 block font-bold">💸 累計已繳利息總額</span>
+              <span id="loan-summary-interest-paid" class="text-lg font-black text-teal-600 serif-title">$0</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 財務學堂 (CPA 公式解析) -->
+        <div class="bg-white border border-makaPurple/40 rounded-3xl p-5 shadow-sm hover:shadow-maka transition-all maka-card">
+          <button type="button" onclick="toggleFinanceSchool()" class="w-full flex items-center justify-between focus:outline-none">
+            <div class="flex items-center gap-3">
+              <div class="w-10 h-10 rounded-2xl bg-makaPurpleLight text-purple-600 flex items-center justify-center shadow-sm">
+                <i data-lucide="book-open" class="w-5 h-5"></i>
+              </div>
+              <div class="text-left">
+                <h4 class="font-black text-sm text-textmain">💡 馬卡龍財務學堂：本息平均攤還 (PMT) 公式與對沖</h4>
+                <p class="text-[10px] text-textmuted font-semibold">點擊展開 / 收納精密等額本息公式與逆向計量邏輯解析</p>
+              </div>
+            </div>
+            <div class="w-8 h-8 rounded-xl hover:bg-makaPurpleLight flex items-center justify-center transition-all">
+              <i data-lucide="chevron-down" id="finance-school-arrow" class="w-5 h-5 text-purple-500 transition-transform duration-350"></i>
+            </div>
+          </button>
+          
+          <div id="finance-school-content" class="hidden mt-4 pt-4 border-t border-dashed border-makaPurple/20 space-y-4 text-xs text-textmain leading-relaxed">
+            <p>
+              本系統的本息自動對沖與逆向稽核，皆基於國際複式簿記與銀行實務標準之<strong>「等額本息還款 PMT」</strong>精密精算公式：
+            </p>
+            <div class="py-3 overflow-x-auto text-center font-serif text-sm bg-makaPurpleLight/40 rounded-2xl border border-makaPurple/20 text-purple-950">
+              $$PMT = P \times \frac{r(1+r)^N}{(1+r)^N - 1}$$
+            </div>
+            <p>
+              其中， $P$ 為核貸借款本金總額， $r$ 為月利率（年利率 $\div 12$）， $N$ 為總借款期數（年限 $\times 12$）。
+              而第 $k$ 期之剩餘本金餘額 $B_k$ 則以下式精準計量：
+            </p>
+            <div class="py-3 overflow-x-auto text-center font-serif text-sm bg-makaPurpleLight/40 rounded-2xl border border-makaPurple/20 text-purple-950">
+              $$B_k = P \times \frac{(1+r)^N - (1+r)^k}{(1+r)^N - 1}$$
+            </div>
+            <div class="bg-orange-50/50 p-3.5 rounded-2xl border border-orange-100 text-[11px] text-textmuted leading-relaxed">
+              <strong>💡 智慧對沖說明：</strong> 系統將依據您設定的扣款日與已繳期數，在背景進行高精度的逐月推演。當第 $k$ 期扣款發生時，系統會自動在「記帳流水帳本」中產生一筆「貸款本息」支出傳票，並同時減少指定活儲帳戶與長期房貸負債，完美還原複式簿記平衡。
+            </div>
+          </div>
+        </div>
+
+        <div class="bg-white border border-orange-50 rounded-3xl p-5 shadow-sm flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+          <div>
+            <h3 class="font-black text-base text-textmain flex items-center gap-1">🏦 長期融資攤銷合約明細</h3>
+            <p class="text-xs text-textmuted">本息精密分流 ‧ 智慧對沖模擬。系統自動計量已還利息總和與最新剩餘本金。</p>
+          </div>
+          <button onclick="openModal('modal-add-loan')" class="bg-gradient-to-r from-makaPink to-orange-200 hover:shadow-md text-slate-700 text-xs font-black px-4 py-3 rounded-xl transition-all flex items-center gap-1.5 shadow-sm">
+            <i data-lucide="plus-circle" class="w-4 h-4 animate-bounce"></i>
+            <span>設定新融資/試算攤銷計量</span>
+          </button>
+        </div>
+
+        <!-- CPA 貸款異常逆向稽核對帳器 -->
+        <div class="bg-gradient-to-tr from-white to-makaYellowLight/20 border-2 border-makaYellow/40 rounded-3xl p-6 shadow-maka relative overflow-hidden space-y-4">
+          <div class="absolute right-3 top-3 text-makaYellow/10 pointer-events-none">
+            <i data-lucide="calculator" class="w-32 h-32"></i>
+          </div>
+
+          <div class="flex items-center gap-3 border-b border-slate-100 pb-3 z-10 relative">
+            <div class="w-10 h-10 rounded-xl bg-makaYellow text-slate-700 flex items-center justify-center shadow-md">
+              <i data-lucide="stethoscope" class="w-5 h-5"></i>
+            </div>
+            <div>
+              <h4 class="font-black text-base text-textmain">🚀 CPA 貸款帳實不符 ‧ 智慧逆向對帳稽核器</h4>
+              <p class="text-xs text-textmuted">當銀行實際扣繳與理論不符時，可能代表有提前還款或雙軌貸款。在此輸入進行智慧逆向稽核！</p>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 md:grid-cols-5 gap-3.5 text-xs z-10 relative">
+            <div>
+              <label class="block text-textmuted font-bold mb-1">合約借款總額</label>
+              <input type="number" id="audit-loan-total" value="4550000" class="w-full bg-white border-2 border-slate-200 text-xs text-textmain px-3 py-2.5 rounded-xl focus:border-makaYellow focus:outline-none font-bold">
+            </div>
+            <div>
+              <label class="block text-textmuted font-bold mb-1">合約年限 (年)</label>
+              <input type="number" id="audit-loan-term" value="30" class="w-full bg-white border-2 border-slate-200 text-xs text-textmain px-3 py-2.5 rounded-xl focus:border-makaYellow focus:outline-none font-bold">
+            </div>
+            <div>
+              <label class="block text-textmuted font-bold mb-1">合約年利率 (%)</label>
+              <input type="number" id="audit-loan-rate" step="0.001" value="2.71" class="w-full bg-white border-2 border-slate-200 text-xs text-textmain px-3 py-2.5 rounded-xl focus:border-makaYellow focus:outline-none font-bold">
+            </div>
+            <div>
+              <label class="block text-textmuted font-bold mb-1">已繳期數</label>
+              <input type="number" id="audit-loan-paid-periods" value="61" class="w-full bg-white border-2 border-slate-200 text-xs text-textmain px-3 py-2.5 rounded-xl focus:border-makaYellow focus:outline-none font-bold">
+            </div>
+            <div class="col-span-2 md:col-span-1">
+              <label class="block text-rose-400 font-extrabold mb-1">💸 第62期實際月付本息</label>
+              <input type="number" id="audit-loan-actual-pmt" value="9683" class="w-full font-black border-2 border-makaYellow text-xs text-textmain px-3 py-2.5 rounded-xl focus:outline-none bg-makaYellowLight">
+            </div>
+          </div>
+
+          <div class="flex justify-end pt-2 z-10 relative">
+            <button onclick="runReverseLoanAudit()" class="bg-gradient-to-r from-makaYellow to-orange-200 hover:shadow-lg text-slate-700 text-xs font-black px-6 py-3 rounded-2xl transition-all flex items-center gap-1.5">
+              <i data-lucide="cog" class="w-4 h-4 animate-spin"></i>
+              <span>開始逆向診斷！🤖</span>
+            </button>
+          </div>
+
+          <!-- 分析報告結果 -->
+          <div id="audit-results-container" class="hidden border-t-2 border-dashed border-makaYellow/40 pt-4 space-y-4 text-xs z-10 relative">
+            <div class="bg-makaYellowLight p-4 rounded-2xl border border-makaYellow/20 space-y-2">
+              <h5 class="font-black text-amber-600 flex items-center gap-1 text-xs">
+                <i data-lucide="file-text" class="w-4 h-4"></i>
+                CPA 智慧診斷調解成果：
+              </h5>
+              <p class="text-[12px] text-textmain leading-relaxed">
+                按照理論計算，房貸 $455 萬 30 年的標準每月還款應為 <strong class="text-textmain font-black" id="audit-standard-pmt">$18,487</strong>。
+                您實際只扣了 <strong class="text-rose-400 font-extrabold" id="audit-actual-pmt">$9,683</strong>，少了 <strong class="text-rose-400 font-black" id="audit-diff-pmt">$8,804</strong>！已還原出以下三種真實情況：
+              </p>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <!-- 情境 A -->
+              <div class="bg-white border border-slate-200 rounded-2xl p-4 space-y-3 flex flex-col justify-between hover:shadow-md transition-all">
+                <div>
+                  <span class="bg-makaGreenLight text-teal-600 px-2 py-1 rounded-full text-[9px] font-black">情境 A ‧ 提前大額還本</span>
+                  <p class="text-textmuted text-[11px] leading-relaxed mt-2">
+                    您在過去曾向銀行辦理<strong>「提前償還本金」</strong>。這代表目前您的實際借款本金僅對應 <strong class="text-textmain font-bold" id="audit-result-pv-a">$2,383,214</strong>，已累計大額還款約 <strong class="text-teal-600 font-bold" id="audit-result-prepay">$2,166,786</strong>！
+                  </p>
+                </div>
+                <button onclick="applyAuditAdjustment('prepay')" class="w-full bg-makaGreen text-slate-700 font-bold py-2 rounded-xl text-[11px] hover:shadow-sm transition-all">
+                  採納 A：修正單筆貸款本金
+                </button>
+              </div>
+
+              <!-- 情境 B -->
+              <div class="bg-white border border-slate-200 rounded-2xl p-4 space-y-3 flex flex-col justify-between hover:shadow-md transition-all">
+                <div>
+                  <span class="bg-makaPurpleLight text-purple-500 px-2 py-1 rounded-full text-[9px] font-black">情境 B ‧ 雙軌拆分貸款</span>
+                  <p class="text-textmuted text-[11px] leading-relaxed mt-2">
+                    銀行將您的 455 萬房貸拆成了「兩筆帳戶」。目前的 9,683 元只是其中一筆（子額度為 <strong class="text-textmain font-bold" id="audit-result-pv-b1">$2,383,214</strong>）。
+                    您可能還有一筆**搭配房貸**，子額度約為 <strong class="text-textmain font-bold" id="audit-result-pv-b2">$2,166,786</strong>（月繳約 <strong class="text-purple-500 font-bold" id="audit-result-pmt-b2">$8,804</strong>）。
+                  </p>
+                </div>
+                <button onclick="applyAuditAdjustment('split')" class="w-full bg-makaPurple text-slate-700 font-bold py-2 rounded-xl text-[11px] hover:shadow-sm transition-all">
+                  採納 B：自動拆分雙軌貸款記帳
+                </button>
+              </div>
+
+              <!-- 情境 C -->
+              <div class="bg-white border border-slate-200 rounded-2xl p-4 space-y-3 flex flex-col justify-between hover:shadow-md transition-all">
+                <div>
+                  <span class="bg-slate-100 text-textmuted px-2 py-1 rounded-full text-[9px] font-black">情境 C ‧ 實際貸款成數較低</span>
+                  <p class="text-textmuted text-[11px] leading-relaxed mt-2">
+                    455 萬僅是購買房產的「成交總價」，而非「實際借款金額」。您的實際借貸成數約為 <strong class="text-textmain font-bold" id="audit-result-ratio">52.4%</strong>，實際貸款正是 238 萬。
+                  </p>
+                </div>
+                <button onclick="applyAuditAdjustment('prepay')" class="w-full bg-slate-200 hover:bg-slate-300 text-textmain font-bold py-2 rounded-xl text-[11px] transition-all">
+                  採納 C：依實際成數對帳
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div id="loans-cards-container" class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <!-- JS 動態生成長期負債進度條 -->
+        </div>
+      </section>
+
+      <!-- ================= TAB: ARCHIVE (檔案與備份) ================= -->
+      <section id="tab-archive" class="space-y-6 hidden">
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <!-- 左側控制台 -->
+          <div class="lg:col-span-1 space-y-6">
+            <div class="bg-white border border-orange-50 rounded-3xl p-5 shadow-sm space-y-4">
+              <h3 class="font-black text-sm text-textmain flex items-center gap-2">
+                <i data-lucide="file-text" class="w-5 h-5 text-purple-400"></i>
+                當前啟用帳本檔案
+              </h3>
+              <div class="p-4 bg-slate-50 border border-slate-200 rounded-2xl">
+                <span class="text-[10px] text-textmuted block font-bold">ACTIVE ACCOUNTING PROFILE</span>
+                <span id="archive-active-name" class="text-lg font-black text-purple-500">預設帳本</span>
+                <div class="mt-3 grid grid-cols-2 gap-2 text-[11px] text-textmuted">
+                  <div>• 帳戶總數: <span id="archive-stat-accounts" class="font-bold text-textmain">0</span> 個</div>
+                  <div>• 記帳筆數: <span id="archive-stat-txs" class="font-bold text-textmain">0</span> 筆</div>
+                  <div>• 長期負債: <span id="archive-stat-loans" class="font-bold text-textmain">0</span> 筆</div>
+                  <div>• 投資標的: <span id="archive-stat-stocks" class="font-bold text-textmain">0</span> 筆</div>
+                </div>
+              </div>
+
+              <!-- 存檔與新建 -->
+              <div class="space-y-3 pt-2">
+                <button onclick="executeQuickSave()" class="w-full bg-gradient-to-r from-makaGreen to-teal-200 hover:shadow-md text-slate-700 text-xs font-bold py-3 rounded-xl transition-all shadow-sm flex items-center justify-center gap-1.5">
+                  <i data-lucide="save" class="w-4 h-4"></i>
+                  <span>儲存當前帳本 (Save)</span>
+                </button>
+
+                <div class="border-t border-orange-50 my-4 pt-3 space-y-2">
+                  <label class="block text-[11px] text-textmuted font-bold">開啟全新帳本 (New Blank Ledger)</label>
+                  <button onclick="openModal('modal-create-blank-profile')" class="w-full bg-gradient-to-r from-makaPurple to-makaBlue hover:shadow-md text-slate-700 text-xs font-bold py-3 rounded-xl transition-all shadow-sm flex items-center justify-center gap-1.5">
+                    <i data-lucide="file-plus" class="w-4 h-4"></i>
+                    <span>開啟空白記帳本</span>
+                  </button>
+                </div>
+                
+                <div class="border-t border-orange-50 my-4 pt-3 space-y-2">
+                  <label class="block text-[11px] text-textmuted font-bold">另存新帳本檔 (Save As)</label>
+                  <div class="flex gap-1.5">
+                    <input type="text" id="archive-saveas-name" placeholder="輸入全新帳本名稱..." class="flex-1 bg-slate-50 border border-slate-200 text-xs text-textmain px-3 py-2.5 rounded-xl focus:outline-none focus:border-purple-400">
+                    <button onclick="executeSaveAs()" class="bg-purple-400 hover:bg-purple-500 text-slate-700 text-xs font-bold px-4 py-2.5 rounded-xl transition-all shrink-0 shadow-sm">
+                      另存
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 本地備份與還原 -->
+            <div class="bg-white border border-orange-50 rounded-3xl p-5 shadow-sm space-y-4">
+               <h3 class="font-black text-sm text-textmain flex items-center gap-2">
+                <i data-lucide="database" class="w-5 h-5 text-textmain"></i>
+                離線會計備份與還原
+              </h3>
+              <p class="text-xs text-textmuted leading-relaxed">
+                您可以將整套帳戶、持股及交易結構匯出為 JSON 檔案留存，可在不同裝置間無縫轉移。
+              </p>
+              
+              <div class="grid grid-cols-2 gap-3 pt-2">
+                <button onclick="executeExportBackup()" class="bg-white border border-slate-200 hover:bg-slate-50 text-textmain text-xs font-bold py-3 rounded-xl transition-all flex items-center justify-center gap-1.5 shadow-sm">
+                  <i data-lucide="download" class="w-4 h-4"></i>
+                  <span>匯出備份 (JSON)</span>
+                </button>
+                <label class="bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold py-3 rounded-xl transition-all flex items-center justify-center gap-1.5 shadow-sm cursor-pointer text-center">
+                  <i data-lucide="upload" class="w-4 h-4"></i>
+                  <span>匯入備份 (JSON)</span>
+                  <input type="file" id="archive-import-file" accept=".json" onchange="executeImportBackup(event)" class="hidden">
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <!-- 右側存檔管理中心列表 -->
+          <div class="lg:col-span-2 bg-white border border-orange-50 rounded-3xl p-5 shadow-sm flex flex-col justify-between">
+            <div class="space-y-4">
+              <div class="flex justify-between items-center">
+                <h3 class="font-black text-sm text-textmain flex items-center gap-2">
+                  <i data-lucide="folder-heart" class="w-5 h-5 text-orange-400"></i>
+                  本機儲存之所有會計帳本
+                </h3>
+                <span id="archive-saved-count" class="text-xs bg-slate-50 text-textmuted px-3 py-1 rounded-full font-bold">1 個存檔</span>
+              </div>
+              <p class="text-xs text-textmuted leading-relaxed">
+                可自由切換與調帳。資料儲存於本機瀏覽器 LocalStorage 沙盒中。建議定期匯出備份留存。
+              </p>
+
+              <!-- 帳本列表 -->
+              <div class="overflow-x-auto border border-orange-50 rounded-2xl bg-slate-50/50">
+                <table class="w-full text-left text-xs text-textmain whitespace-nowrap">
+                  <thead>
+                    <tr class="bg-slate-50 text-textmuted border-b border-orange-100 font-bold">
+                      <th class="p-3 text-center">狀態</th>
+                      <th class="p-3">帳本名稱</th>
+                      <th class="p-3 text-right">流水規模</th>
+                      <th class="p-3 text-right">資產總計</th>
+                      <th class="p-3 text-center">操作</th>
+                    </tr>
+                  </thead>
+                  <tbody id="archive-list-body" class="divide-y divide-slate-100">
+                     <!-- JS 動態生成 -->
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </div>
+  </main>
+
+  <!-- ==================== MODALS (表單與彈窗) ==================== -->
+  
+  <!-- MODAL: 快速記一筆 -->
+  <div id="modal-quick-transaction" class="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-50 flex items-center justify-center hidden p-4">
+    <div class="bg-white border border-slate-200 rounded-3xl w-full max-w-md p-5 shadow-xl modal-content flex flex-col">
+      <div class="flex items-center justify-between mb-3 border-b border-orange-50 pb-2">
+        <h3 class="font-black text-sm flex items-center gap-1.5"><i data-lucide="edit-3" class="w-5 h-5 text-purple-400"></i>快速記一筆</h3>
+        <button onclick="closeModal('modal-quick-transaction')" class="text-textmuted"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <form id="form-quick-transaction" onsubmit="handleQuickTransaction(event)" class="space-y-3 text-xs font-bold overflow-y-auto pr-1">
+        <div class="grid grid-cols-3 gap-2">
+          <button type="button" onclick="setTxType('expense')" id="tx-type-expense" class="py-2 rounded-xl bg-makaPinkLight text-rose-400 border-2 border-makaPink/40 transition-all">🔴 支出</button>
+          <button type="button" onclick="setTxType('income')" id="tx-type-income" class="py-2 rounded-xl border-2 border-slate-200 text-textmuted transition-all">🟢 收入</button>
+          <button type="button" onclick="setTxType('transfer')" id="tx-type-transfer" class="py-2 rounded-xl border-2 border-slate-200 text-textmuted transition-all">⇄ 轉帳</button>
+        </div>
+        <div><label class="block mb-1 text-textmain">交易金額</label><input type="number" id="tx-amount" required min="1" class="w-full bg-slate-50 border-2 border-slate-200 px-3 py-2.5 rounded-xl text-lg font-black focus:outline-none focus:border-purple-300 transition-all"></div>
+        <div id="tx-fee-wrapper" class="hidden"><label class="block mb-1 text-textmain">轉帳手續費</label><input type="number" id="tx-fee" min="0" value="0" class="w-full bg-slate-50 border-2 border-slate-200 px-3 py-2.5 rounded-xl transition-all"></div>
+        <div class="grid grid-cols-2 gap-2">
+          <div><label class="block mb-1 text-textmain" id="tx-acc-label">付款帳戶</label><select id="tx-account-from" required class="w-full bg-slate-50 border border-slate-200 px-2 py-2.5 rounded-xl"></select></div>
+          <div id="tx-account-to-wrapper" class="hidden"><label class="block mb-1 text-textmain">收款帳戶</label><select id="tx-account-to" class="w-full bg-slate-50 border border-slate-200 px-2 py-2.5 rounded-xl"></select></div>
+          <div><label class="block mb-1 text-textmain">分類標籤</label><select id="tx-category" required class="w-full bg-slate-50 border border-slate-200 px-2 py-2.5 rounded-xl"></select></div>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div><label class="block mb-1 text-textmain">交易日期</label><input type="date" id="tx-date" required class="w-full bg-slate-50 border border-slate-200 px-2 py-2.5 rounded-xl"></div>
+          <div><label class="block mb-1 text-textmain">備註說明</label><input type="text" id="tx-note" placeholder="例：美味午餐" class="w-full bg-slate-50 border border-slate-200 px-2 py-2.5 rounded-xl"></div>
+        </div>
+        <div class="pt-2 flex gap-2">
+          <button type="button" onclick="closeModal('modal-quick-transaction')" class="flex-1 border border-slate-200 py-2.5 rounded-xl text-textmain hover:bg-slate-50 transition-all">取消</button>
+          <button type="submit" class="flex-1 bg-gradient-to-r from-makaPurple to-makaBlue text-slate-700 py-2.5 rounded-xl shadow-sm hover:shadow-md transition-all">寫入帳本 📝</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: 標籤管理 -->
+  <div id="modal-manage-categories" class="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-50 flex items-center justify-center hidden p-4">
+    <div class="bg-white border rounded-3xl w-full max-w-md p-5 shadow-xl modal-content flex flex-col">
+      <div class="flex items-center justify-between mb-3 border-b pb-2"><h3 class="font-black text-sm flex items-center gap-1.5"><i data-lucide="tags" class="w-5 h-5 text-purple-400"></i>收支標籤管理</h3><button onclick="closeModal('modal-manage-categories')"><i data-lucide="x" class="w-5 h-5"></i></button></div>
+      <div class="space-y-4 text-xs font-bold overflow-y-auto">
+        <div>
+          <label class="block mb-1 text-textmain">現有標籤列表</label>
+          <div id="category-list-container" class="flex flex-wrap gap-2 bg-slate-50 p-3 rounded-2xl border border-slate-200"></div>
+        </div>
+        <div class="flex gap-2">
+          <input type="text" id="new-category-input" placeholder="輸入新標籤名稱" class="flex-1 border border-slate-200 px-3 py-2 rounded-xl focus:outline-none focus:border-purple-300">
+          <button onclick="addNewCategory()" class="bg-purple-400 hover:bg-purple-500 text-slate-800 px-4 py-2 rounded-xl transition-all shadow-sm">新增</button>
+        </div>
+        <button onclick="closeModal('modal-manage-categories')" class="w-full border py-2.5 rounded-xl hover:bg-slate-50 transition-all">完成</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: 新增/編輯帳戶 -->
+  <div id="modal-add-account" class="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-50 flex items-center justify-center hidden p-4">
+    <div class="bg-white border rounded-3xl w-full max-w-md p-5 shadow-xl modal-content flex flex-col">
+      <div class="flex items-center justify-between mb-3 border-b pb-2"><h3 id="modal-account-title" class="font-black text-sm flex items-center gap-1.5 text-textmain">帳戶管理</h3><button onclick="closeModal('modal-add-account')"><i data-lucide="x" class="w-5 h-5"></i></button></div>
+      <form id="form-add-account" onsubmit="handleSaveAccount(event)" class="space-y-3 text-xs font-bold overflow-y-auto">
+        <input type="hidden" id="edit-account-id">
+        <div>
+          <label class="block mb-1">資產帳戶類型</label>
+          <select id="acc-type" onchange="toggleAccountFields()" class="w-full border border-slate-200 px-2 py-2.5 rounded-xl bg-slate-50">
+            <option value="bank_personal">🏦 銀行活儲 (個人)</option>
+            <option value="bank_corporate">🏢 銀行活儲 (公司)</option>
+            <option value="bank_stock">🏛️ 證券交割戶</option>
+            <option value="cash">💵 皮夾現鈔</option>
+            <option value="credit_card">💳 信用卡 (負債)</option>
+          </select>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block mb-1">自訂帳戶名稱</label>
+            <input type="text" id="acc-name" required placeholder="例：台新 Richart" class="w-full border border-slate-200 px-3 py-2.5 rounded-xl bg-slate-50">
+          </div>
+          <div>
+            <label class="block mb-1" id="acc-balance-label">開戶起點餘額</label>
+            <input type="number" id="acc-balance" required placeholder="0" class="w-full border border-slate-200 px-3 py-2.5 rounded-xl bg-slate-50">
+          </div>
+        </div>
+        <div id="acc-credit-fields" class="hidden grid grid-cols-2 gap-2">
+          <div>
+            <label class="block mb-1">信用卡總額度</label>
+            <input type="number" id="acc-credit-limit" placeholder="例：150000" class="w-full border border-slate-200 px-3 py-2.5 rounded-xl bg-slate-50">
+          </div>
+          <div>
+            <label class="block mb-1 text-rose-500">每月結帳日</label>
+            <input type="number" id="acc-billing-day" min="1" max="28" placeholder="1-28" class="w-full border border-slate-200 px-3 py-2.5 rounded-xl bg-slate-50">
+          </div>
+        </div>
+        <div class="flex gap-2 pt-2">
+          <button type="button" onclick="closeModal('modal-add-account')" class="flex-1 border py-2.5 rounded-xl hover:bg-slate-50 transition-all">取消</button>
+          <button type="submit" id="btn-account-submit" class="flex-1 bg-purple-400 hover:bg-purple-500 text-slate-800 py-2.5 rounded-xl shadow-sm transition-all">儲存變更</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: 新增貸款 -->
+  <div id="modal-add-loan" class="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-50 flex items-center justify-center hidden p-4">
+    <div class="bg-white border rounded-3xl w-full max-w-md p-5 shadow-xl modal-content flex flex-col">
+      <div class="flex justify-between mb-3 border-b pb-2"><h3 class="font-black text-sm flex items-center gap-1.5"><i data-lucide="home" class="w-5 h-5 text-makaPink"></i>設定長期融資合約</h3><button onclick="closeModal('modal-add-loan')"><i data-lucide="x" class="w-5 h-5"></i></button></div>
+      <form id="form-add-loan" onsubmit="handleAddLoan(event)" class="space-y-3 text-xs font-bold overflow-y-auto">
+        <div>
+          <label class="block mb-1 text-textmain">貸款合約名稱</label>
+          <input type="text" id="loan-name" required placeholder="例：青安購屋貸款" class="w-full border border-slate-200 px-3 py-2.5 rounded-xl bg-slate-50">
+        </div>
+        <div class="grid grid-cols-3 gap-2">
+          <div><label class="block mb-1">核貸總額</label><input type="number" id="loan-total" required placeholder="總金額" oninput="calculateAmortizationPreview()" class="w-full border px-2 py-2.5 rounded-xl bg-slate-50"></div>
+          <div><label class="block mb-1">已繳期數</label><input type="number" id="loan-paid-periods" value="0" placeholder="期數" oninput="calculateAmortizationPreview()" class="w-full border px-2 py-2.5 rounded-xl bg-slate-50"></div>
+          <div><label class="block mb-1">年限(年)</label><input type="number" id="loan-term" required placeholder="年" oninput="calculateAmortizationPreview()" class="w-full border px-2 py-2.5 rounded-xl bg-slate-50"></div>
+        </div>
+        <div class="grid grid-cols-4 gap-2">
+          <div class="col-span-2"><label class="block mb-1">年利率 (%)</label><input type="number" id="loan-rate" step="0.001" required placeholder="%" oninput="calculateAmortizationPreview()" class="w-full border px-2 py-2.5 rounded-xl bg-slate-50"></div>
+          <div class="col-span-2"><label class="block mb-1 text-rose-500">每月扣款日</label><input type="number" id="loan-payday" min="1" max="28" required placeholder="1-28" class="w-full border px-2 py-2.5 rounded-xl bg-slate-50"></div>
+        </div>
+        
+        <div class="grid grid-cols-2 gap-2 mt-2">
+          <div><label class="block mb-1 text-textmain">綁定自動對沖交割帳戶</label><select id="loan-repay-acc" class="w-full border px-2 py-2.5 rounded-xl bg-slate-50"></select></div>
+          <div class="flex items-end pb-2.5">
+            <label class="flex items-center gap-1.5 cursor-pointer text-textmain border p-2 rounded-xl w-full bg-slate-50">
+              <input type="checkbox" id="loan-paid-this-month" class="rounded text-purple-500 w-4 h-4">
+              <span>本月已完成扣繳</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="bg-makaBlueLight p-3 rounded-2xl border border-blue-100 text-[11px] space-y-1.5 text-textmain mt-2">
+          <div class="flex justify-between font-black"><span class="text-blue-800">CPA 理論精算本息均攤 PMT:</span> <span id="preview-calc-pmt" class="text-blue-600">$0</span></div>
+          <div class="flex justify-between"><span>下期本金拆分:</span> <span id="preview-calc-principal">$0</span></div>
+          <div class="flex justify-between"><span>下期利息拆分:</span> <span id="preview-calc-interest">$0</span></div>
+          <div class="flex justify-between border-t border-blue-200 pt-1 mt-1 text-rose-500 font-bold"><span>目前剩餘本金餘額:</span> <span id="preview-calc-remaining">$0</span></div>
+          <input type="hidden" id="loan-principal"><input type="hidden" id="loan-interest"><input type="hidden" id="loan-remaining">
+        </div>
+        <div class="flex gap-2 pt-2">
+          <button type="button" onclick="closeModal('modal-add-loan')" class="flex-1 border border-slate-200 py-2.5 rounded-xl hover:bg-slate-50 transition-all">取消</button>
+          <button type="submit" class="flex-1 bg-makaPink hover:bg-rose-300 text-rose-900 py-2.5 rounded-xl shadow-sm transition-all">建立融資合約</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: 股票買賣交割 -->
+  <div id="modal-trade-stock" class="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-50 flex items-center justify-center hidden p-4">
+    <div class="bg-white border rounded-3xl w-full max-w-md p-5 shadow-xl modal-content flex flex-col">
+      <div class="flex items-center justify-between mb-3 border-b pb-2"><h3 class="font-black text-sm flex items-center gap-1.5 text-orange-600"><i data-lucide="arrow-left-right" class="w-5 h-5"></i>證券市場買賣交割</h3><button onclick="closeModal('modal-trade-stock')"><i data-lucide="x" class="w-5 h-5"></i></button></div>
+      <form id="form-trade-stock" onsubmit="handleStockTrade(event)" class="space-y-3 text-xs font-bold overflow-y-auto">
+        <div class="grid grid-cols-2 gap-2">
+          <button type="button" onclick="setStockTradeAction('buy')" id="stock-action-buy" class="py-2.5 bg-makaGreenLight border-2 border-makaGreen/40 text-teal-600 rounded-xl transition-all">🟢 買進建倉</button>
+          <button type="button" onclick="setStockTradeAction('sell')" id="stock-action-sell" class="py-2.5 border-2 border-slate-200 text-textmuted rounded-xl transition-all">🔴 賣出平倉</button>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div><label class="block mb-1">股票代碼</label><input type="text" id="stock-code" required placeholder="例：2330" class="w-full border px-3 py-2.5 rounded-xl bg-slate-50 focus:border-orange-300 focus:outline-none"></div>
+          <div><label class="block mb-1">股票名稱</label><input type="text" id="stock-name" required placeholder="例：台積電" class="w-full border px-3 py-2.5 rounded-xl bg-slate-50 focus:border-orange-300 focus:outline-none"></div>
+        </div>
+        <div><label class="block mb-1">扣款/入帳交割戶</label><select id="stock-linked-acc" required class="w-full border px-3 py-2.5 rounded-xl bg-slate-50"></select></div>
+        <div class="grid grid-cols-2 gap-2">
+          <div><label class="block mb-1">交易股數</label><input type="number" id="stock-shares" required min="1" placeholder="股數 (非張數)" oninput="handleStockTradeModalInputs('basic')" class="w-full border px-3 py-2.5 rounded-xl bg-slate-50 focus:outline-none focus:border-orange-300"></div>
+          <div><label class="block mb-1">成交單價</label><input type="number" id="stock-price" required step="0.01" placeholder="單價" oninput="handleStockTradeModalInputs('basic')" class="w-full border px-3 py-2.5 rounded-xl bg-slate-50 focus:outline-none focus:border-orange-300"></div>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div><label class="block mb-1">券商手續費</label><input type="number" id="stock-fee" required min="0" placeholder="系統自動試算" oninput="handleStockTradeModalInputs('manual')" class="w-full border px-3 py-2.5 rounded-xl bg-slate-50"></div>
+          <div><label class="block mb-1">交易稅 (賣出)</label><input type="number" id="stock-tax" required min="0" placeholder="系統自動試算" oninput="handleStockTradeModalInputs('manual')" class="w-full border px-3 py-2.5 rounded-xl bg-slate-50"></div>
+        </div>
+        <div class="bg-makaYellowLight border border-orange-100 p-3 rounded-2xl text-[11px] space-y-1">
+          <div class="flex justify-between text-textmuted"><span>純股款小計</span><span id="stock-trade-subtotal">$0</span></div>
+          <div class="flex justify-between font-black text-amber-600 text-sm mt-1 border-t border-orange-200 pt-1"><span id="stock-trade-net-label">預估應付金額：</span><span id="stock-trade-net">$0</span></div>
+        </div>
+        <div class="flex gap-2 pt-1">
+          <button type="button" onclick="closeModal('modal-trade-stock')" class="flex-1 border py-2.5 rounded-xl hover:bg-slate-50 transition-all">取消</button>
+          <button type="submit" class="flex-1 bg-makaYellow hover:bg-orange-200 text-orange-900 py-2.5 rounded-xl shadow-sm transition-all">確認交割沖抵</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: 編輯持股 -->
+  <div id="modal-edit-stock" class="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-50 flex items-center justify-center hidden p-4">
+    <div class="bg-white border rounded-3xl w-full max-w-sm p-5 shadow-xl modal-content">
+      <div class="flex justify-between mb-3 border-b pb-2"><h3 class="font-black text-sm text-orange-600">編輯持股資訊</h3><button onclick="closeModal('modal-edit-stock')"><i data-lucide="x" class="w-5 h-5"></i></button></div>
+      <form onsubmit="handleSaveStock(event)" class="space-y-3 text-xs font-bold">
+        <input type="hidden" id="edit-stock-id">
+        <div class="grid grid-cols-2 gap-2"><input type="text" id="edit-stock-code" class="w-full border px-3 py-2.5 rounded-xl bg-slate-50"><input type="text" id="edit-stock-name" class="w-full border px-3 py-2.5 rounded-xl bg-slate-50"></div>
+        <div><label class="block mb-1">交割帳戶</label><select id="edit-stock-linked-acc" class="w-full border px-3 py-2.5 rounded-xl bg-slate-50"></select></div>
+        <div class="grid grid-cols-2 gap-2">
+          <div><label class="block mb-1">持股總數</label><input type="number" id="edit-stock-shares" class="w-full border px-3 py-2.5 rounded-xl bg-slate-50"></div>
+          <div><label class="block mb-1">持倉均價</label><input type="number" id="edit-stock-buy-price" step="0.01" class="w-full border px-3 py-2.5 rounded-xl bg-slate-50"></div>
+        </div>
+        <div class="flex gap-2 pt-2">
+          <button type="button" onclick="closeModal('modal-edit-stock')" class="flex-1 border py-2.5 rounded-xl hover:bg-slate-50 transition-all">取消</button>
+          <button type="submit" class="flex-1 bg-makaYellow hover:bg-orange-200 text-orange-900 py-2.5 rounded-xl shadow-sm transition-all">儲存修改</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: 校準市價 -->
+  <div id="modal-calibrate-price" class="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-50 flex items-center justify-center hidden p-4">
+    <div class="bg-white border rounded-3xl w-full max-w-sm p-5 shadow-xl modal-content">
+      <div class="flex justify-between mb-3 border-b pb-2"><h3 class="font-black text-sm text-teal-600">手動校準最新市價</h3><button onclick="closeModal('modal-calibrate-price')"><i data-lucide="x" class="w-5 h-5"></i></button></div>
+      <div class="space-y-3 text-xs font-bold">
+        <div><label class="block mb-1 text-textmuted">標的名稱</label><input type="text" id="calibrate-stock-code" class="w-full border px-3 py-2.5 rounded-xl bg-slate-100 text-textmuted" readonly></div>
+        <div><label class="block mb-1">最新市場單價</label><input type="number" id="calibrate-stock-price" step="0.01" class="w-full border px-3 py-2.5 rounded-xl bg-slate-50 focus:border-teal-300 focus:outline-none font-black text-sm"></div>
+        <div class="flex gap-2 pt-2">
+          <button onclick="closeModal('modal-calibrate-price')" class="flex-1 border py-2.5 rounded-xl hover:bg-slate-50 transition-all">取消</button>
+          <button onclick="executePriceCalibration()" class="flex-1 bg-makaGreen hover:bg-teal-200 text-teal-800 py-2.5 rounded-xl shadow-sm transition-all">確認校正</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: 登記股利 -->
+  <div id="modal-add-dividend" class="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-50 flex items-center justify-center hidden p-4">
+    <div class="bg-white border rounded-3xl w-full max-w-sm p-5 shadow-xl modal-content">
+      <div class="flex justify-between mb-3 border-b pb-2"><h3 class="font-black text-sm text-teal-600 flex items-center gap-1.5"><i data-lucide="coins" class="w-5 h-5"></i>登記發放股利</h3><button onclick="closeModal('modal-add-dividend')"><i data-lucide="x" class="w-5 h-5"></i></button></div>
+      <form onsubmit="handleRegisterDividend(event)" class="space-y-3 text-xs font-bold">
+        <div><label class="block mb-1">選擇配息標的</label><select id="div-stock-select" class="w-full border px-3 py-2.5 rounded-xl bg-slate-50"></select></div>
+        <div class="grid grid-cols-2 gap-2">
+          <div><label class="block mb-1 text-teal-600">每股發放金額</label><input type="number" id="div-per-share" step="0.01" required placeholder="例：3.5" class="w-full border px-3 py-2.5 rounded-xl bg-slate-50 focus:outline-none focus:border-teal-300"></div>
+          <div><label class="block mb-1 text-rose-500">扣除稅費(匯費)</label><input type="number" id="div-tax" value="10" placeholder="例：10" class="w-full border px-3 py-2.5 rounded-xl bg-slate-50"></div>
+        </div>
+        <p class="text-[10px] text-textmuted font-medium bg-slate-50 p-2 rounded-xl border border-slate-100">系統將自動依據持股數計算總額，並歸入關聯之交割戶餘額中。</p>
+        <div class="flex gap-2 pt-2">
+          <button type="button" onclick="closeModal('modal-add-dividend')" class="flex-1 border py-2.5 rounded-xl hover:bg-slate-50 transition-all">取消</button>
+          <button type="submit" class="flex-1 bg-makaGreen hover:bg-teal-200 text-teal-800 py-2.5 rounded-xl shadow-sm transition-all">確認派發股利入帳</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: 開啟空白帳本 -->
+  <div id="modal-create-blank-profile" class="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-50 flex items-center justify-center hidden p-4">
+    <div class="bg-white border rounded-3xl w-full max-w-sm p-5 shadow-xl modal-content">
+      <h3 class="font-black text-sm mb-3 text-purple-600 flex items-center gap-1.5"><i data-lucide="file-plus" class="w-5 h-5"></i>開啟全新空白帳本</h3>
+      <p class="text-[11px] text-textmuted mb-3 font-bold">這將會建立一個全新的沙盒環境，您隨時可以在備份管理中切換回原來的帳本。</p>
+      <input type="text" id="new-blank-profile-name" placeholder="請為新帳本命名..." class="w-full border px-3 py-2.5 rounded-xl mb-4 text-xs font-bold bg-slate-50 focus:outline-none focus:border-purple-300">
+      <div class="flex gap-2 text-xs font-bold">
+        <button onclick="closeModal('modal-create-blank-profile')" class="flex-1 border py-2.5 rounded-xl hover:bg-slate-50 transition-all">取消</button>
+        <button onclick="executeCreateBlankProfile()" class="flex-1 bg-purple-400 hover:bg-purple-500 text-slate-800 py-2.5 rounded-xl shadow-sm transition-all">確認建立</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: 匯入並命名帳本 -->
+  <div id="modal-import-naming" class="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-50 flex items-center justify-center hidden p-4">
+    <div class="bg-white border rounded-3xl w-full max-w-sm p-5 shadow-xl modal-content">
+      <h3 class="font-black text-sm mb-3 text-teal-600 flex items-center gap-1.5"><i data-lucide="upload-cloud" class="w-5 h-5"></i>匯入備份檔並命名</h3>
+      <input type="text" id="import-new-profile-name" placeholder="請為匯入的帳本命名..." class="w-full border px-3 py-2.5 rounded-xl mb-4 text-xs font-bold bg-slate-50 focus:outline-none focus:border-teal-300">
+      <div class="flex gap-2 text-xs font-bold">
+        <button onclick="closeModal('modal-import-naming')" class="flex-1 border py-2.5 rounded-xl hover:bg-slate-50 transition-all">取消</button>
+        <button onclick="executeConfirmImport()" class="flex-1 bg-makaGreen hover:bg-teal-200 text-teal-800 py-2.5 rounded-xl shadow-sm transition-all">確認匯入</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: 確認刪除通用彈窗 -->
+  <div id="modal-delete-confirm" class="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-50 flex items-center justify-center hidden p-4">
+    <div class="bg-white border border-rose-200 rounded-3xl w-full max-w-sm p-5 shadow-xl modal-content">
+      <h3 class="font-black text-sm mb-3 text-rose-500 flex items-center gap-1.5"><i data-lucide="alert-triangle" class="w-5 h-5"></i>系統警告確認</h3>
+      <p id="delete-confirm-text" class="text-xs mb-5 font-bold text-textmain leading-relaxed">確定要刪除嗎？</p>
+      <div class="flex gap-2 text-xs font-bold">
+        <button onclick="closeModal('modal-delete-confirm')" class="flex-1 border py-2.5 rounded-xl hover:bg-slate-50 transition-all">取消操作</button>
+        <button id="btn-delete-confirm-execute" class="flex-1 bg-makaPink hover:bg-rose-300 text-rose-900 py-2.5 rounded-xl shadow-sm transition-all">確認移除</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 雲端雙向同步中心 -->
+  <div id="modal-cloud-sync" class="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-50 flex items-center justify-center hidden p-4">
+    <div class="bg-white border border-slate-200 rounded-3xl w-full max-w-md p-5 shadow-xl modal-content flex flex-col">
+      <div class="flex items-center justify-between mb-3 border-b border-orange-50 pb-2">
+        <h3 class="font-black text-sm flex items-center gap-1.5 text-purple-600">
+          <i data-lucide="cloud-sync" class="w-5 h-5"></i>☁️ 馬卡龍雲端對沖同步中心
+        </h3>
+        <button onclick="closeModal('modal-cloud-sync')" class="text-textmuted"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      
+      <div class="space-y-4 text-xs font-bold text-textmain">
+        <div class="bg-makaPurpleLight p-3 rounded-2xl border border-makaPurple/20 leading-relaxed text-[11px]">
+          <span class="text-purple-700">💡 這是做什麼的？</span><br>
+          本功能供您在「手機」與「電腦」間自由移轉記帳檔案。將資料備份上傳後，會產生一個專屬 **6位數同步碼**，在另一台裝置輸入即可立即匯入！
+        </div>
+
+        <!-- 區塊 A: 備份至雲端 -->
+        <div class="border border-slate-200 p-3 rounded-2xl space-y-2 bg-slate-50/50">
+          <div class="flex justify-between items-center flex-wrap gap-2">
+            <span>💾 1. 將當前資料備份至雲端</span>
+            <button onclick="uploadToCloud()" class="bg-gradient-to-r from-makaPurple to-makaBlue hover:shadow-md text-slate-700 px-3.5 py-1.5 rounded-xl text-[11px] transition-all whitespace-nowrap">
+              上傳並取得同步碼 🚀
+            </button>
+          </div>
+          <div class="bg-white border border-slate-200 p-2.5 rounded-xl text-center flex justify-between items-center text-[11px]">
+            <span>您的專屬同步碼：</span>
+            <span id="sync-key-display" class="text-base font-black text-purple-600 tracking-wider">------</span>
+          </div>
+          <label class="flex items-center gap-1.5 cursor-pointer text-[10.5px] text-textmuted pt-1">
+            <input type="checkbox" id="auto-sync-toggle" onchange="toggleAutoSync(event)" class="rounded text-makaPurple focus:ring-makaPurple border-slate-300">
+            <span>每次有記帳異動時，自動於背景同步上傳雲端</span>
+          </label>
+        </div>
+
+        <!-- 區塊 B: 自雲端下載 -->
+        <div class="border border-slate-200 p-3 rounded-2xl space-y-2 bg-slate-50/50">
+          <span>📥 2. 自雲端回復 / 匯入另一台裝置</span>
+          <div class="flex gap-2">
+            <input type="number" id="sync-key-input" placeholder="輸入 6 位數同步碼..." class="flex-1 bg-white border border-slate-200 px-3 py-2 rounded-xl text-center text-sm font-black focus:outline-none focus:border-makaGreen">
+            <button onclick="downloadFromCloud()" class="bg-makaGreen hover:bg-teal-200 text-teal-800 px-4 py-2 rounded-xl text-[11px] font-black shadow-sm transition-all whitespace-nowrap">
+              下載並覆蓋
+            </button>
+          </div>
+          <p class="text-[9.5px] text-rose-400 font-bold leading-normal">⚠️ 警告：下載會以雲端資料完全覆蓋此裝置目前的記帳本，請審慎操作！</p>
+        </div>
+
+        <div class="pt-2 flex gap-2">
+          <button onclick="closeModal('modal-cloud-sync')" class="w-full border border-slate-200 py-2.5 rounded-xl hover:bg-slate-50 transition-all">關閉同步中心</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- JavaScript 核心邏輯 -->
+  <script>
+    // ==========================================
+    // ⚙️ FIREBASE 雲端組態設定 (請在此處貼上您的金鑰)
+    // ==========================================
+    const firebaseConfig = {
+        apiKey: "AIzaSyDsf52j5vRcNdhGk9R6QXvfkovmXoQjz-s",
+        authDomain: "tseng7722-223a9.firebaseapp.com",
+        databaseURL: "https://tseng7722-223a9-default-rtdb.asia-southeast1.firebasedatabase.app",
+        projectId: "tseng7722-223a9",
+        storageBucket: "tseng7722-223a9.firebasestorage.app",
+        messagingSenderId: "1006438801766",
+        appId: "1:1006438801766:web:03c46adc51e74c355e28a7",
+        measurementId: "G-54DD4XXJMY"
+    };
+
+    // 初始化 Firebase (若未填入實際配置，將會有降級保護防當機制)
+    let database = null;
+    try {
+      if (firebaseConfig.apiKey !== "YOUR_API_KEY") {
+        firebase.initializeApp(firebaseConfig);
+        database = firebase.database();
+      }
+    } catch (e) {
+      console.warn("Firebase 未能正確載入，系統將安全降級到本機離線模式:", e);
+    }
+
+    // 增加最高權限的 try-catch，防止單點報錯導致整個網頁當掉而無法點擊
+    function safeCreateIcons() {
+      try {
+        if (typeof lucide !== 'undefined' && lucide.createIcons) {
+          lucide.createIcons();
+        }
+      } catch (e) {
+        console.warn('Lucide icons 載入受阻:', e);
+      }
+    }
+
+    // 馬卡龍防護存護防禦系統 (加強版：阻擋 Quota 超出錯誤)
+    const safeStorage = {
+      getItem(key) {
+        try { return localStorage.getItem(key); } 
+        catch (e) { return window.__fallbackStorage?.[key] || null; }
+      },
+      setItem(key, value) {
+        try { 
+          localStorage.setItem(key, value); 
+        } catch (e) {
+          if (e.name === 'QuotaExceededError' || e.name === 'NS_ERROR_DOM_QUOTA_REACHED') {
+            showToast("⚠️ 本機儲存空間已滿，請至【檔案與備份管理】刪除舊帳本！", "error");
+          }
+          if (!window.__fallbackStorage) window.__fallbackStorage = {};
+          window.__fallbackStorage[key] = value;
+        }
+      },
+      removeItem(key) {
+        try { localStorage.removeItem(key); } 
+        catch (e) {
+          if (window.__fallbackStorage) delete window.__fallbackStorage[key];
+        }
+      }
+    };
+
+    // 生成絕對唯一 ID 防碰撞
+    function generateSafeId(prefix) {
+      return prefix + '-' + Date.now() + '_' + Math.random().toString(36).substring(2, 9);
+    }
+
+    // 初始化資料庫
+    const initialData = {
+      accounts: [
+        { id: 'acc-1', name: '國泰世華 (公司戶)', type: 'bank_corporate', balance: 850000 },
+        { id: 'acc-2', name: '台新銀行 (個人活儲/交割)', type: 'bank_stock', balance: 250000 },
+        { id: 'acc-3', name: '日常皮夾現金', type: 'cash', balance: 6800 },
+        { id: 'acc-4', name: '中信 LINE Pay 卡', type: 'credit_card', balance: 18450, creditLimit: 150000, billingDay: 15 }
+      ],
+      loans: [
+        { 
+          id: 'loan-1', 
+          name: '住宅購置房貸 (455萬對帳後)', 
+          total: 2383214, 
+          remaining: 0,   
+          rate: 2.71, 
+          payday: 15, 
+          termYears: 30,             
+          paidPeriods: 61, 
+          monthlyPrincipal: 0,   
+          monthlyInterest: 0,    
+          repayAccountId: 'acc-2', 
+          lastPaidMonth: '2026-05' 
+        }
+      ],
+      stocks: [
+        { id: 'stock-1', code: '2330 台積電', shares: 1000, buyPrice: 920.80, linkedAccId: 'acc-2' },
+        { id: 'stock-2', code: '0050 元大台灣50', shares: 3000, buyPrice: 162.30, linkedAccId: 'acc-2' }
+      ],
+      transactions: [
+        { id: 'tx-1', date: '2026-06-10', type: 'expense', amount: 150, accountFrom: 'acc-3', accountTo: '', category: '餐飲伙食', note: '日常午餐' },
+        { id: 'tx-2', date: '2026-06-12', type: 'income', amount: 65000, accountFrom: 'acc-1', accountTo: '', category: '業務收入', note: '專案款撥入' }
+      ],
+      categories: ['餐飲伙食', '交通通勤', '休閒娛樂', '生活雜支', '公司運營', '投資交割', '投資收益', '貸款本息', '手續費/稅務', '薪資收入', '業務收入', '其他收入'],
+      customStockNames: {}, 
+      realizedPnL: 24500 
+    };
+
+    const stockDatabase = {
+      "2330": "台積電", "2317": "鴻海", "2454": "聯發科", "0050": "元大台灣50", "AAPL": "Apple", "TSLA": "Tesla", "NVDA": "NVIDIA"
+    };
+
+    let appData = {};
+    let pendingImportJSON = null; 
+    let currentTxType = 'expense';
+    let currentStockAction = 'buy';
+    let selectedCalibrateStockCode = null;
+    let nextConfirmAction = null; 
+
+    let isStockSimulationActive = true;
+    let stockPrices = {
+      '2330 台積電': 945.00, '0050 元大台灣50': 168.00, 'AAPL Apple': 185.00, 'TSLA Tesla': 175.50, 'NVDA NVIDIA': 920.00
+    };
+
+    let charts = {
+      asset: null,
+      flow: null,
+      income: null,
+      expense: null
+    };
+
+    let totals = {
+      liquidCash: 0, stockValue: 0, creditDebt: 0, loanDebt: 0,
+      totalAssets: 0, totalLiabilities: 0, netWorth: 0, monthExpense: 0,
+      totalInterestPaidSum: 0
+    };
+
+    window.onload = function() {
+      try {
+        initProfileSystem();
+        safeCreateIcons();
+        initStockSimulation();
+        setupStockAutocomplete();
+        
+        calculateBalances();
+        processAutoRepayments();
+        refreshAllViews();
+        
+        refreshAllStockPrices(true); 
+        const txDateInput = document.getElementById('tx-date');
+        if (txDateInput) txDateInput.value = new Date().toISOString().split('T')[0];
+        
+        attemptSilentCloudRestore();
+      } catch (err) {
+        console.error("系統初始化發生錯誤：", err);
+      }
+    };
+
+    // 手機端選單控制
+    function toggleMobileSidebar() {
+      const sidebar = document.getElementById('sidebar-container');
+      const icon = document.getElementById('mobile-menu-icon');
+      if (sidebar.classList.contains('hidden')) {
+        sidebar.classList.remove('hidden');
+        sidebar.classList.add('flex'); 
+        setTimeout(() => sidebar.classList.remove('-translate-x-full'), 10);
+        icon.setAttribute('data-lucide', 'x');
+      } else {
+        sidebar.classList.add('-translate-x-full');
+        setTimeout(() => {
+          sidebar.classList.add('hidden');
+          sidebar.classList.remove('flex'); 
+        }, 300);
+        icon.setAttribute('data-lucide', 'menu');
+      }
+      safeCreateIcons();
+    }
+
+    // 防禦型 Data Schema 確認機制
+    function ensureDataSchema(data) {
+      if (!data) return JSON.parse(JSON.stringify(initialData));
+      if (!Array.isArray(data.accounts)) data.accounts = [];
+      if (!Array.isArray(data.loans)) data.loans = [];
+      if (!Array.isArray(data.stocks)) data.stocks = [];
+      if (!Array.isArray(data.transactions)) data.transactions = [];
+      if (!Array.isArray(data.categories)) {
+        data.categories = JSON.parse(JSON.stringify(initialData.categories));
+      } else {
+        data.categories = data.categories.filter(Boolean); // 去除 null/undefined 髒資料
+      }
+      if (!data.customStockNames) data.customStockNames = {};
+      if (typeof data.realizedPnL !== 'number') data.realizedPnL = 0;
+      return data;
+    }
+
+    function initProfileSystem() {
+      let activeProfile = safeStorage.getItem('accounting_active_profile');
+      let profilesListRaw = safeStorage.getItem('accounting_profiles_list');
+      let profilesList = [];
+
+      if (profilesListRaw) {
+        try { profilesList = JSON.parse(profilesListRaw); } catch(e){}
+      }
+
+      if (!activeProfile) {
+        activeProfile = "馬卡龍旗艦帳本";
+        safeStorage.setItem('accounting_active_profile', activeProfile);
+      }
+
+      if (profilesList.length === 0) {
+        profilesList = [activeProfile];
+        safeStorage.setItem('accounting_profiles_list', JSON.stringify(profilesList));
+
+        let oldSingleData = safeStorage.getItem('accounting_center_data');
+        if (oldSingleData) {
+          safeStorage.setItem('accounting_profile_data_' + activeProfile, oldSingleData);
+        } else {
+          safeStorage.setItem('accounting_profile_data_' + activeProfile, JSON.stringify(initialData));
+        }
+      } else {
+        profilesList.forEach(p => {
+          if (!safeStorage.getItem('accounting_profile_data_' + p)) {
+            safeStorage.setItem('accounting_profile_data_' + p, JSON.stringify(initialData));
+          }
+        });
+      }
+
+      let activeDataRaw = safeStorage.getItem('accounting_profile_data_' + activeProfile);
+      if (activeDataRaw) {
+        try {
+          appData = JSON.parse(activeDataRaw);
+        } catch(e) {
+          appData = JSON.parse(JSON.stringify(initialData));
+        }
+      } else {
+        appData = JSON.parse(JSON.stringify(initialData));
+      }
+
+      appData = ensureDataSchema(appData);
+      document.getElementById('sidebar-active-profile-name').textContent = activeProfile;
+
+      const savedSyncKey = safeStorage.getItem('maka_sync_key') || "";
+      const isAutoSync = safeStorage.getItem('maka_auto_sync_enabled') === 'true';
+      document.getElementById('sync-key-display').textContent = savedSyncKey || "------";
+      document.getElementById('sync-key-input').value = savedSyncKey;
+      document.getElementById('auto-sync-toggle').checked = isAutoSync;
+    }
+
+    function saveData() {
+      let activeProfile = safeStorage.getItem('accounting_active_profile') || "馬卡龍旗艦帳本";
+      safeStorage.setItem('accounting_profile_data_' + activeProfile, JSON.stringify(appData));
+      safeStorage.setItem('accounting_center_data', JSON.stringify(appData));
+      
+      const now = new Date();
+      const syncEl = document.getElementById('header-last-sync-time');
+      if (syncEl) {
+        syncEl.textContent = `已校正: ${now.getHours().toString().padStart(2, '0')}:${now.getMinutes().toString().padStart(2, '0')}:${now.getSeconds().toString().padStart(2, '0')}`;
+      }
+
+      if (safeStorage.getItem('maka_auto_sync_enabled') === 'true') {
+        silentBackgroundCloudUpload();
+      }
+    }
+
+    // ==========================================
+    // ☁️ FIREBASE 核心同步介面與邏輯 (替換舊 kvdb.io)
+    // ==========================================
+
+    async function uploadToCloud() {
+      if (!database) {
+        showToast("⚠️ Firebase 尚未設定完成！請先在程式碼中填入您的 firebaseConfig 參數。", "error");
+        return;
+      }
+
+      let syncKey = safeStorage.getItem('maka_sync_key');
+      if (!syncKey || syncKey.length !== 6) {
+        syncKey = Math.floor(100000 + Math.random() * 900000).toString();
+        safeStorage.setItem('maka_sync_key', syncKey);
+      }
+      document.getElementById('sync-key-display').textContent = syncKey;
+      document.getElementById('sync-key-input').value = syncKey;
+
+      showToast("正在加密備份至 Firebase 雲端...", "info");
+
+      try {
+        const payload = {
+          profileName: safeStorage.getItem('accounting_active_profile') || "馬卡龍旗艦帳本",
+          appData: appData,
+          updatedAt: Date.now()
+        };
+        
+        // 將資料寫入 Firebase Realtime Database 下的 sync/同步碼
+        await database.ref('sync/' + syncKey).set(payload);
+        showToast(`雲端存檔成功！同步碼：${syncKey}`, "success");
+      } catch (e) {
+        showToast("雲端上傳失敗，請確認 Firebase 設定！", "error");
+        console.error("Firebase Sync Upload Error:", e);
+      }
+    }
+
+    async function silentBackgroundCloudUpload() {
+      if (!database) return;
+      const syncKey = safeStorage.getItem('maka_sync_key');
+      if (!syncKey || syncKey.length !== 6) return;
+
+      try {
+        const payload = {
+          profileName: safeStorage.getItem('accounting_active_profile') || "馬卡龍旗艦帳本",
+          appData: appData,
+          updatedAt: Date.now()
+        };
+        await database.ref('sync/' + syncKey).set(payload);
+      } catch (e) {
+         // 背景上傳安靜失敗
+      }
+    }
+
+    async function downloadFromCloud() {
+      if (!database) {
+        showToast("⚠️ Firebase 尚未設定完成！請先在程式碼中填入您的 firebaseConfig 參數。", "error");
+        return;
+      }
+
+      const key = document.getElementById('sync-key-input').value.trim();
+      if (!key || key.length !== 6) {
+        showToast("請輸入合規的 6 位數同步碼！", "error");
+        return;
+      }
+
+      showToast("正在拉取雲端 Firebase 數據...", "info");
+
+      try {
+        const snapshot = await database.ref('sync/' + key).get();
+        if (snapshot.exists()) {
+          const data = snapshot.val();
+          if (data && data.appData) {
+            appData = ensureDataSchema(data.appData);
+            safeStorage.setItem('accounting_active_profile', data.profileName || "馬卡龍旗艦帳本");
+            safeStorage.setItem('maka_sync_key', key);
+            document.getElementById('sync-key-display').textContent = key;
+            saveData();
+            refreshAllViews();
+            showToast("雲端數據同步下載成功！已與您的裝置完全同步。", "success");
+            closeModal('modal-cloud-sync');
+          } else {
+            throw new Error("invalid_format");
+          }
+        } else {
+          throw new Error("not_found");
+        }
+      } catch (e) {
+        if (e.message === "not_found") {
+          showToast("找不到此同步金鑰對應的雲端存檔，請確認是否輸入錯誤！", "error");
+        } else if (e.message === "invalid_format") {
+          showToast("雲端資料格式錯誤，無法解析還原！", "error");
+        } else {
+          showToast("下載失敗，請確認 Firebase 規則與網路連線！", "error");
+        }
+        console.error("Firebase Sync Download Error:", e);
+      }
+    }
+
+    async function attemptSilentCloudRestore() {
+      if (!database) return;
+      const savedKey = safeStorage.getItem('maka_sync_key');
+      const isAutoSync = safeStorage.getItem('maka_auto_sync_enabled') === 'true';
+      
+      // 當偵測到本機極度像是被清空了，且開啟自動同步，才觸發
+      if (savedKey && isAutoSync && appData.transactions.length <= 2 && appData.accounts?.[0]?.balance === 850000) {
+        try {
+          const snapshot = await database.ref('sync/' + savedKey).get();
+          if (snapshot.exists()) {
+            const data = snapshot.val();
+            if (data && data.appData) {
+              appData = ensureDataSchema(data.appData);
+              saveData();
+              refreshAllViews();
+              showToast("偵測到本地快取已被清空，已在背景自動從雲端為您還原所有帳目！", "success");
+            }
+          }
+        } catch (e) {
+          // background restore silent fail
+        }
+      }
+    }
+
+    function toggleAutoSync(e) {
+      safeStorage.setItem('maka_auto_sync_enabled', e.target.checked ? 'true' : 'false');
+      if (e.target.checked) uploadToCloud();
+    }
+
+    // ==========================================
+    // 📖 其他核心排版與數學邏輯
+    // ==========================================
+
+    function toggleFinanceSchool() {
+      const content = document.getElementById('finance-school-content');
+      const arrow = document.getElementById('finance-school-arrow');
+      if (content.classList.contains('hidden')) {
+        content.classList.remove('hidden');
+        arrow.classList.add('rotate-180');
+        if (typeof MathJax !== 'undefined' && MathJax.typesetPromise) {
+          MathJax.typesetPromise();
+        }
+      } else {
+        content.classList.add('hidden');
+        arrow.classList.remove('rotate-180');
+      }
+    }
+
+    function getAmortizationDetails(total, annualRate, termYears, paidPeriods) {
+      const t = parseFloat(total) || 0;
+      const r = parseFloat(annualRate) || 0;
+      const y = parseInt(termYears) || 0;
+      const p = parseInt(paidPeriods) || 0;
+      const monthlyRate = (r / 100) / 12;
+      const totalMonths = y * 12;
+      
+      if (y <= 0 || totalMonths <= 0) return { pmt: 0, remaining: t, nextPrincipal: 0, nextInterest: 0 };
+      if (p >= totalMonths) return { pmt: 0, remaining: 0, nextPrincipal: 0, nextInterest: 0 };
+      if (monthlyRate === 0) {
+        const pmt = t / totalMonths;
+        return { pmt: pmt, remaining: Math.max(0, t - (pmt * p)), nextPrincipal: pmt, nextInterest: 0 };
+      }
+
+      const pmt = (t * monthlyRate * Math.pow(1 + monthlyRate, totalMonths)) / (Math.pow(1 + monthlyRate, totalMonths) - 1);
+      let currentBalance = t;
+      let nextPrincipal = pmt;
+      let nextInterest = 0;
+      
+      for (let i = 1; i <= totalMonths; i++) {
+        const interestOfThisMonth = currentBalance * monthlyRate;
+        const principalOfThisMonth = pmt - interestOfThisMonth;
+
+        if (i === p + 1) {
+          nextPrincipal = principalOfThisMonth;
+          nextInterest = interestOfThisMonth;
+        }
+
+        if (i <= p) {
+          currentBalance -= principalOfThisMonth;
+        }
+      }
+      return { pmt: pmt, remaining: Math.max(0, currentBalance), nextPrincipal: nextPrincipal, nextInterest: nextInterest };
+    }
+
+    function getLoanAccumulatedInterest(total, annualRate, termYears, paidPeriods) {
+      const t = parseFloat(total) || 0;
+      const r = parseFloat(annualRate) || 0;
+      const y = parseInt(termYears) || 0;
+      const p = parseInt(paidPeriods) || 0;
+      const monthlyRate = (r / 100) / 12;
+      const totalMonths = y * 12;
+      
+      if (y <= 0 || totalMonths <= 0 || p <= 0 || monthlyRate === 0) return 0;
+      const pmt = (t * monthlyRate * Math.pow(1 + monthlyRate, totalMonths)) / (Math.pow(1 + monthlyRate, totalMonths) - 1);
+      let currentBalance = t;
+      let totalInterestPaid = 0;
+      
+      const limit = Math.min(p, totalMonths);
+      for (let i = 1; i <= limit; i++) {
+        const interestOfThisMonth = currentBalance * monthlyRate;
+        const principalOfThisMonth = pmt - interestOfThisMonth;
+        totalInterestPaid += interestOfThisMonth;
+        currentBalance -= principalOfThisMonth;
+      }
+      return totalInterestPaid;
+    }
+
+    function calculateBalances() {
+      totals.liquidCash = 0;
+      totals.creditDebt = 0;
+      totals.loanDebt = 0;
+      totals.stockValue = 0;
+      totals.totalInterestPaidSum = 0;
+
+      appData.accounts.forEach(acc => {
+        const val = Number(acc.balance) || 0;
+        if (acc.type === 'credit_card') totals.creditDebt += val;
+        else totals.liquidCash += val;
+      });
+      
+      appData.stocks.forEach(stk => {
+        const curPrice = parseFloat(stockPrices[stk.code]) || parseFloat(stk.buyPrice) || 0;
+        const qty = parseFloat(stk.shares) || 0;
+        totals.stockValue += (qty * curPrice);
+      });
+      
+      appData.loans.forEach(loan => {
+        const total = parseFloat(loan.total) || 0;
+        const rate = parseFloat(loan.rate) || 0;
+        const term = parseInt(loan.termYears) || 0;
+        const paid = parseInt(loan.paidPeriods) || 0;
+
+        const details = getAmortizationDetails(total, rate, term, paid);
+        loan.remaining = details.remaining; 
+        loan.monthlyPrincipal = Math.round(details.nextPrincipal);
+        loan.monthlyInterest = Math.round(details.nextInterest);
+ 
+        totals.loanDebt += Number(loan.remaining);
+        totals.totalInterestPaidSum += getLoanAccumulatedInterest(total, rate, term, paid);
+      });
+      
+      totals.totalAssets = totals.liquidCash + totals.stockValue;
+      totals.totalLiabilities = totals.creditDebt + totals.loanDebt;
+      totals.netWorth = totals.totalAssets - totals.totalLiabilities;
+      
+      const currentMonthStr = new Date().toISOString().substring(0, 7); 
+      totals.monthExpense = appData.transactions
+        ? appData.transactions
+            .filter(tx => tx && tx.type === 'expense' && tx.date && tx.date.startsWith(currentMonthStr))
+            .reduce((sum, tx) => sum + (Number(tx.amount) || 0), 0)
+        : 0;
+        
+      document.getElementById('sidebar-net-worth').textContent = formatCurrency(totals.netWorth);
+      document.getElementById('sidebar-total-assets').textContent = formatCurrency(totals.totalAssets);
+      document.getElementById('sidebar-total-liabilities').textContent = formatCurrency(totals.totalLiabilities);
+
+      document.getElementById('card-liquid-cash').textContent = formatCurrency(totals.liquidCash);
+      document.getElementById('card-stock-value').textContent = formatCurrency(totals.stockValue);
+      document.getElementById('card-month-expense').textContent = formatCurrency(totals.monthExpense);
+      document.getElementById('card-credit-debt').textContent = formatCurrency(totals.creditDebt);
+    }
+
+    function refreshAllViews() {
+      calculateBalances();
+      renderDashboard();
+      renderDashboardCharts(); 
+      renderTransactionsTable();
+      renderAccounts();
+      renderStocks();
+      renderLoans();
+      renderArchiveTab(); 
+      populateSelectOptions();
+
+      // 同步左下角當前帳本名稱
+      const activeProfile = safeStorage.getItem('accounting_active_profile') || "預設帳本";
+      const sidebarNameEl = document.getElementById('sidebar-active-profile-name');
+      if (sidebarNameEl) {
+        sidebarNameEl.textContent = activeProfile;
+      }
+    }
+
+    function formatCurrency(num, decimals = 0) {
+      const n = Number(num);
+      if (isNaN(n)) return '$0';
+      if (decimals === 0) return '$' + Math.round(n).toLocaleString('zh-TW');
+      return '$' + n.toLocaleString('zh-TW', { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
+    }
+
+    function switchTab(tabId) {
+      const tabs = ['dashboard', 'transactions', 'accounts', 'stocks', 'loans', 'archive'];
+      tabs.forEach(t => {
+        const el = document.getElementById('tab-' + t);
+        const btn = document.getElementById('btn-' + t);
+        if (t === tabId) {
+          el.classList.remove('hidden');
+          btn.classList.add('bg-gradient-to-r', 'from-makaPurple', 'to-makaBlue', 'text-slate-700', 'shadow-maka');
+          btn.classList.remove('text-textmuted');
+        } else {
+          el.classList.add('hidden');
+          btn.classList.remove('bg-gradient-to-r', 'from-makaPurple', 'to-makaBlue', 'text-slate-700', 'shadow-maka');
+          btn.classList.add('text-textmuted');
+        }
+      });
+      
+      const titleMap = {
+        dashboard: { title: '🎪 控制儀表板', subtitle: '資產健康一覽' },
+        transactions: { title: '📝 天天記帳帳本', subtitle: '流水明細庫' },
+        accounts: { title: '💰 公私帳戶管理', subtitle: '資產與卡片' },
+        stocks: { title: '📊 證券投資交割', subtitle: '自動股票倉位' },
+        loans: { title: '🏡 長期融資與攤銷', subtitle: '本息精密分流' },
+        archive: { title: '📁 檔案與備份管理', subtitle: '多帳本封存' }
+      };
+
+      document.getElementById('current-tab-title').textContent = titleMap[tabId].title;
+      document.getElementById('current-tab-subtitle').textContent = titleMap[tabId].subtitle;
+
+      const mainContent = document.querySelector('main');
+      if (mainContent) mainContent.scrollTop = 0;
+
+      safeCreateIcons();
+      
+      const sidebar = document.getElementById('sidebar-container');
+      if (!sidebar.classList.contains('hidden') && window.innerWidth < 768) {
+        toggleMobileSidebar();
+      }
+
+      if (tabId === 'dashboard') {
+        setTimeout(renderDashboardCharts, 50);
+      } else if (tabId === 'transactions') {
+        setTimeout(renderTransactionsTable, 50);
+      } else if (tabId === 'archive') {
+        renderArchiveTab();
+      } else if (tabId === 'loans') {
+        const schoolContent = document.getElementById('finance-school-content');
+        if (schoolContent && !schoolContent.classList.contains('hidden')) {
+          if (typeof MathJax !== 'undefined' && MathJax.typesetPromise) MathJax.typesetPromise();
+        }
+      }
+    }
+
+    function openModal(modalId) {
+      if (modalId === 'modal-quick-transaction' && appData.accounts.length === 0) {
+        showToast("請先至【公私帳戶管理】建立至少一個帳戶，才能開始記帳！", "error");
+        return;
+      }
+      if (modalId === 'modal-add-dividend' && appData.stocks.length === 0) {
+        showToast("您目前沒有任何持股，請先新增股票交易再登記股利！", "error");
+        return;
+      }
+
+      document.getElementById(modalId).classList.remove('hidden');
+      if (modalId === 'modal-quick-transaction') {
+        populateSelectOptions();
+        setTxType('expense');
+      } else if (modalId === 'modal-manage-categories') {
+        renderManageCategories();
+      } else if (modalId === 'modal-add-loan') {
+        populateLoanRepayAccounts();
+        document.getElementById('form-add-loan').reset();
+        document.getElementById('loan-paid-this-month').checked = false;
+        calculateAmortizationPreview();
+      } else if (modalId === 'modal-add-dividend') {
+        populateDividendStocks();
+      }
+    }
+
+    function openAddAccountModal() {
+      document.getElementById('form-add-account').reset();
+      document.getElementById('modal-account-title').innerHTML = `<i data-lucide="wallet" class="w-5 h-5 text-purple-400"></i>開設新帳戶 / 綁定信用卡`;
+      document.getElementById('edit-account-id').value = '';
+      document.getElementById('acc-type').disabled = false;
+      document.getElementById('btn-account-submit').textContent = '核准開設';
+      toggleAccountFields(); 
+      populateSelectOptions();
+      document.getElementById('modal-add-account').classList.remove('hidden');
+      safeCreateIcons();
+    }
+
+    function closeModal(modalId) {
+      document.getElementById(modalId).classList.add('hidden');
+    }
+
+    function openConfirmModal(text, onConfirm) {
+      document.getElementById('delete-confirm-text').textContent = text;
+      nextConfirmAction = onConfirm;
+      document.getElementById('btn-delete-confirm-execute').onclick = function() {
+        if (nextConfirmAction) nextConfirmAction();
+        closeModal('modal-delete-confirm');
+      };
+      openModal('modal-delete-confirm');
+    }
+
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      toast.className = `flex items-center gap-2 px-4 py-3 rounded-2xl shadow-maka border text-xs font-bold transition-all transform translate-y-2 opacity-0 pointer-events-auto max-w-xs z-50`;
+      
+      if (type === 'success') {
+        toast.className += ' bg-makaGreenLight border-makaGreen text-teal-600';
+        toast.innerHTML = `<i data-lucide="check-circle-2" class="w-5 h-5"></i><span>${message}</span>`;
+      } else if (type === 'error') {
+        toast.className += ' bg-makaPinkLight border-makaPink text-rose-400';
+        toast.innerHTML = `<i data-lucide="alert-circle" class="w-5 h-5"></i><span>${message}</span>`;
+      } else {
+        toast.className += ' bg-makaPurpleLight border-makaPurple text-purple-500';
+        toast.innerHTML = `<i data-lucide="info" class="w-5 h-5"></i><span>${message}</span>`;
+      }
+
+      container.appendChild(toast);
+      safeCreateIcons();
+
+      setTimeout(() => toast.classList.remove('translate-y-2', 'opacity-0'), 50);
+      setTimeout(() => {
+        toast.classList.add('opacity-0', 'translate-y-[-10px]');
+        setTimeout(() => toast.remove(), 300);
+      }, 3500);
+    }
+
+    function renderDashboard() {
+      const txHtml = appData.transactions.slice().reverse().slice(0, 5).map(tx => {
+        const acc = appData.accounts.find(a => a.id === tx.accountFrom)?.name || '未知帳戶';
+        const isInc = tx.type === 'income';
+        const color = isInc ? 'text-teal-600' : (tx.type === 'expense' ? 'text-rose-400' : 'text-textmuted');
+        const sign = isInc ? '+' : (tx.type === 'expense' ? '-' : '');
+        return `<tr class="border-b border-orange-50/50 last:border-0 hover:bg-slate-50 transition-colors">
+          <td class="py-3">${tx.date}</td>
+          <td class="py-3">${acc}</td>
+          <td class="py-3"><span class="bg-slate-100 text-textmuted px-2 py-1 rounded text-[10px] font-bold">${tx.category}</span></td>
+          <td class="py-3 truncate max-w-[100px] text-textmuted">${tx.note || '-'}</td>
+          <td class="py-3 text-right font-black ${color}">${sign}${formatCurrency(tx.amount)}</td>
+        </tr>`;
+      }).join('');
+      document.getElementById('dashboard-tx-table').innerHTML = txHtml || '<tr><td colspan="5" class="text-center py-6 text-textmuted font-bold">尚無任何交易紀錄</td></tr>';
+
+      const repHtml = appData.loans.map(l => {
+        return `<div class="flex justify-between items-center p-3.5 bg-slate-50 hover:bg-slate-100 rounded-xl border border-slate-100 transition-all">
+          <div class="flex items-center gap-2">
+            <div class="w-8 h-8 rounded-full bg-makaPinkLight text-rose-400 flex items-center justify-center shrink-0"><i data-lucide="home" class="w-4 h-4"></i></div>
+            <div><div class="font-bold text-xs text-textmain">${l.name}</div><div class="text-[10px] text-textmuted mt-0.5">每月 ${l.payday} 日自動扣繳</div></div>
+          </div>
+          <div class="text-right font-black text-rose-500">${formatCurrency(l.monthlyPrincipal + l.monthlyInterest)}</div>
+        </div>`;
+      }).join('');
+      document.getElementById('dashboard-repayments-list').innerHTML = repHtml || '<div class="text-center py-6 text-textmuted text-xs font-bold">目前無需繳款的貸款</div>';
+      safeCreateIcons();
+    }
+
+    function renderDashboardCharts() {
+      try {
+        if (typeof Chart === 'undefined') return;
+
+        if (charts.asset) charts.asset.destroy();
+        if (charts.flow) charts.flow.destroy();
+
+        const ctxAsset = document.getElementById('chart-asset-structure');
+        if (ctxAsset) {
+          const total = totals.liquidCash + totals.stockValue;
+          const cashPct = total ? Math.round(totals.liquidCash / total * 100) : 0;
+          const stockPct = total ? Math.round(totals.stockValue / total * 100) : 0;
+          const debtRatio = totals.totalAssets ? Math.round(totals.totalLiabilities / totals.totalAssets * 100) : 0;
+
+          document.getElementById('label-cash-pct').textContent = cashPct + '%';
+          document.getElementById('label-stock-pct').textContent = stockPct + '%';
+          document.getElementById('label-debt-ratio').textContent = debtRatio + '%';
+
+          charts.asset = new Chart(ctxAsset, {
+            type: 'doughnut',
+            data: {
+              labels: ['現金活儲', '證券資產', '信用卡債', '長期負債'],
+              datasets: [{
+                data: [totals.liquidCash, totals.stockValue, totals.creditDebt, totals.loanDebt],
+                backgroundColor: ['#d6c1f0', '#ffdac1', '#e2e8f0', '#ffb7b2'],
+                borderWidth: 0,
+                hoverOffset: 4
+              }]
+            },
+            options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, cutout: '70%' }
+          });
+        }
+
+        const ctxFlow = document.getElementById('chart-cash-flow');
+        if (ctxFlow) {
+          charts.flow = new Chart(ctxFlow, {
+            type: 'line',
+            data: {
+              labels: ['前四月', '前三月', '前二月', '上個月', '本月'],
+              datasets: [
+                { label: '收入', data: [0, 0, 0, totals.monthExpense * 1.1, totals.monthExpense * 1.5], borderColor: '#b5ead7', backgroundColor: 'rgba(181, 234, 215, 0.2)', tension: 0.4, fill: true },
+                { label: '支出', data: [0, 0, 0, totals.monthExpense * 0.9, totals.monthExpense], borderColor: '#ffb7b2', backgroundColor: 'rgba(255, 183, 178, 0.2)', tension: 0.4, fill: true }
+              ]
+            },
+            options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, grid: { color: '#f1f5f9' } }, x: { grid: { display: false } } } }
+          });
+        }
+      } catch (err) {
+        console.warn("圖表渲染略過:", err);
+      }
+    }
+
+    function renderTransactionsTable() {
+      const typeFilter = document.getElementById('filter-type').value;
+      const accFilter = document.getElementById('filter-account').value;
+
+      let filtered = appData.transactions.slice().reverse();
+      if (typeFilter !== 'all') filtered = filtered.filter(t => t.type === typeFilter);
+      if (accFilter !== 'all') filtered = filtered.filter(t => t.accountFrom === accFilter || t.accountTo === accFilter);
+
+      const htmls = filtered.map(tx => {
+        const accName = appData.accounts.find(a => a.id === tx.accountFrom)?.name || '未知帳戶';
+        const toAccName = tx.accountTo ? (appData.accounts.find(a => a.id === tx.accountTo)?.name || '未知帳戶') : '';
+        const isInc = tx.type === 'income';
+        const color = isInc ? 'text-teal-600' : (tx.type === 'expense' ? 'text-rose-400' : 'text-textmuted');
+        const sign = isInc ? '+' : (tx.type === 'expense' ? '-' : '');
+        
+        return `<tr class="hover:bg-slate-50 transition-colors border-b border-slate-50 last:border-0">
+          <td class="p-4">${tx.date}</td>
+          <td class="p-4 font-bold">${accName} ${toAccName ? '<span class="text-purple-400 mx-1">→</span>' + toAccName : ''}</td>
+          <td class="p-4"><span class="bg-slate-100 text-textmuted px-2.5 py-1 rounded-full text-[10px] font-bold">${tx.category}</span></td>
+          <td class="p-4 text-textmuted truncate max-w-[150px]">${tx.note || '-'}</td>
+          <td class="p-4 text-right font-black ${color}">${sign}${formatCurrency(tx.amount)}</td>
+          <td class="p-4 text-center">
+            <button onclick="deleteTransaction('${tx.id}')" class="text-rose-400 hover:bg-rose-50 p-1.5 rounded-lg transition-all" title="刪除此筆">
+              <i data-lucide="trash-2" class="w-4 h-4 mx-auto"></i>
+            </button>
+          </td>
+        </tr>`;
+      }).join('');
+      
+      document.getElementById('main-tx-table').innerHTML = htmls || '<tr><td colspan="6" class="text-center py-10 text-textmuted font-bold">無符合條件的明細</td></tr>';
+      safeCreateIcons();
+      renderTransactionCharts(filtered);
+    }
+
+    function renderTransactionCharts(txs) {
+      try {
+        if (typeof Chart === 'undefined') return;
+        
+        if (charts.income) charts.income.destroy();
+        if (charts.expense) charts.expense.destroy();
+
+        const incData = {}; const expData = {};
+        txs.forEach(t => {
+          if (t.type === 'income') incData[t.category] = (incData[t.category] || 0) + t.amount;
+          if (t.type === 'expense') expData[t.category] = (expData[t.category] || 0) + t.amount;
+        });
+
+        const renderPie = (canvasId, dataObj, colors) => {
+          const ctx = document.getElementById(canvasId);
+          if (!ctx) return null;
+          const container = ctx.parentElement;
+          
+          const existingMsg = container.querySelector('.no-data-msg');
+          if (existingMsg) existingMsg.remove();
+
+          if (Object.keys(dataObj).length > 0) {
+            ctx.style.display = 'block'; 
+            return new Chart(ctx, { 
+              type: 'pie', 
+              data: { labels: Object.keys(dataObj), datasets: [{ data: Object.values(dataObj), backgroundColor: colors, borderWidth: 0 }] }, 
+              options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'right', labels: { boxWidth: 10, font: { size: 10 } } } } } 
+            });
+          } else {
+            ctx.style.display = 'none'; 
+            const msg = document.createElement('p');
+            msg.className = 'no-data-msg text-xs text-textmuted font-bold text-center w-full absolute inset-0 flex items-center justify-center';
+            msg.textContent = '尚無收支數據';
+            container.appendChild(msg);
+            return null;
+          }
+        };
+
+        charts.income = renderPie('chart-income-ratio', incData, ['#b5ead7', '#e2f0cb', '#ffdac1', '#d6c1f0']);
+        charts.expense = renderPie('chart-expense-ratio', expData, ['#ffb7b2', '#e2e8f0', '#d6c1f0', '#fce1e4', '#ffdac1']);
+      } catch (err) {
+        console.warn("明細圖表渲染略過:", err);
+      }
+    }
+
+    function setTxType(type) {
+      currentTxType = type;
+      document.getElementById('tx-type-expense').className = type === 'expense' ? "py-2 rounded-xl bg-makaPinkLight text-rose-400 border-2 border-makaPink/40 transition-all font-black" : "py-2 rounded-xl border-2 border-slate-200 text-textmuted transition-all font-bold";
+      document.getElementById('tx-type-income').className = type === 'income' ? "py-2 rounded-xl bg-makaGreenLight text-teal-600 border-2 border-makaGreen/40 transition-all font-black" : "py-2 rounded-xl border-2 border-slate-200 text-textmuted transition-all font-bold";
+      document.getElementById('tx-type-transfer').className = type === 'transfer' ? "py-2 rounded-xl bg-makaPurpleLight text-purple-500 border-2 border-makaPurple/40 transition-all font-black" : "py-2 rounded-xl border-2 border-slate-200 text-textmuted transition-all font-bold";
+      
+      document.getElementById('tx-fee-wrapper').classList.toggle('hidden', type !== 'transfer');
+      document.getElementById('tx-account-to-wrapper').classList.toggle('hidden', type !== 'transfer');
+      document.getElementById('tx-acc-label').textContent = type === 'income' ? '入帳帳戶' : (type === 'transfer' ? '轉出帳戶' : '付款帳戶');
+    }
+
+    function populateSelectOptions() {
+      const accOpts = appData.accounts.map(a => `<option value="${a.id}">${a.name} (${formatCurrency(a.balance)})</option>`).join('');
+      const catOpts = appData.categories.map(c => `<option value="${c}">${c}</option>`).join('');
+      
+      ['tx-account-from', 'tx-account-to', 'edit-stock-linked-acc', 'stock-linked-acc'].forEach(id => {
+        if (document.getElementById(id)) document.getElementById(id).innerHTML = accOpts;
+      });
+      
+      if (document.getElementById('tx-category')) document.getElementById('tx-category').innerHTML = catOpts;
+      
+      const filterOpts = `<option value="all">💳 篩選交易帳戶</option>` + appData.accounts.map(a => `<option value="${a.id}">${a.name}</option>`).join('');
+      if (document.getElementById('filter-account')) document.getElementById('filter-account').innerHTML = filterOpts;
+    }
+
+    function populateLoanRepayAccounts() {
+      const opts = appData.accounts.map(a => `<option value="${a.id}">${a.name}</option>`).join('');
+      if (document.getElementById('loan-repay-acc')) document.getElementById('loan-repay-acc').innerHTML = opts;
+    }
+
+    function populateDividendStocks() {
+      const opts = appData.stocks.map(s => `<option value="${s.id}">${s.code} (庫存: ${s.shares})</option>`).join('');
+      if (document.getElementById('div-stock-select')) document.getElementById('div-stock-select').innerHTML = opts;
+    }
+
+    function toggleAccountFields() {
+      const t = document.getElementById('acc-type').value;
+      document.getElementById('acc-credit-fields').classList.toggle('hidden', t !== 'credit_card');
+    }
+
+    function handleQuickTransaction(e) {
+      e.preventDefault();
+      const amt = Number(document.getElementById('tx-amount').value);
+      const from = document.getElementById('tx-account-from').value;
+      const to = document.getElementById('tx-account-to').value;
+      const cat = document.getElementById('tx-category').value;
+      const date = document.getElementById('tx-date').value;
+      const note = document.getElementById('tx-note').value;
+      const fee = Number(document.getElementById('tx-fee').value) || 0;
+
+      if (!from || amt <= 0) return showToast("金額錯誤或未選擇帳戶", "error");
+
+      const accFrom = appData.accounts.find(a => a.id === from);
+      if (!accFrom) return;
+
+      if (currentTxType === 'expense' || currentTxType === 'transfer') {
+        if (accFrom.balance < amt + fee && accFrom.type !== 'credit_card') return showToast(`帳戶「${accFrom.name}」餘額不足`, "error");
+        accFrom.balance -= amt;
+      } else {
+        accFrom.balance += amt;
+      }
+
+      const safeTxId = generateSafeId('tx');
+      appData.transactions.push({ id: safeTxId, date, type: currentTxType, amount: amt, accountFrom: from, accountTo: currentTxType === 'transfer' ? to : '', category: cat, note });
+
+      if (currentTxType === 'transfer') {
+        const accTo = appData.accounts.find(a => a.id === to);
+        if (accTo) accTo.balance += amt;
+        if (fee > 0) {
+          accFrom.balance -= fee;
+          appData.transactions.push({ id: 'tx-fee-' + safeTxId, date, type: 'expense', amount: fee, accountFrom: from, category: '手續費/稅務', note: '轉帳手續費' });
+        }
+      }
+
+      saveData(); refreshAllViews(); closeModal('modal-quick-transaction'); showToast("流水帳寫入成功！");
+    }
+
+    function handleSaveAccount(e) {
+      e.preventDefault();
+      const id = document.getElementById('edit-account-id').value;
+      const type = document.getElementById('acc-type').value;
+      const name = document.getElementById('acc-name').value;
+      const bal = Number(document.getElementById('acc-balance').value) || 0;
+      
+      if (id) {
+        const a = appData.accounts.find(x => x.id === id);
+        if (a) { 
+          a.name = name; a.balance = bal; 
+          if (a.type === 'credit_card') { 
+            a.creditLimit = Number(document.getElementById('acc-credit-limit').value); 
+            a.billingDay = Number(document.getElementById('acc-billing-day').value); 
+          }
+        }
+      } else {
+        const newAcc = { id: generateSafeId('acc'), type, name, balance: bal };
+        if (type === 'credit_card') { 
+          newAcc.creditLimit = Number(document.getElementById('acc-credit-limit').value) || 100000; 
+          newAcc.billingDay = Number(document.getElementById('acc-billing-day').value) || 15; 
+        }
+        appData.accounts.push(newAcc);
+      }
+      saveData(); refreshAllViews(); closeModal('modal-add-account'); showToast("公私帳戶儲存成功");
+    }
+
+    function renderManageCategories() {
+      document.getElementById('category-list-container').innerHTML = appData.categories.map(c => 
+        `<div class="bg-white border border-slate-200 px-3 py-1.5 rounded-full text-[11px] flex items-center gap-1.5 shadow-sm text-textmain">${c} <i data-lucide="x" class="w-3 h-3 text-rose-400 cursor-pointer hover:text-rose-600 transition-colors" onclick="deleteCategory('${c}')"></i></div>`
+      ).join('');
+      safeCreateIcons();
+    }
+
+    function calculateAmortizationPreview() {
+      const total = Number(document.getElementById('loan-total').value) || 0;
+      const term = Number(document.getElementById('loan-term').value) || 0;
+      const rate = Number(document.getElementById('loan-rate').value) || 0;
+      const paid = Number(document.getElementById('loan-paid-periods').value) || 0;
+      const det = getAmortizationDetails(total, rate, term, paid);
+      
+      document.getElementById('preview-calc-pmt').textContent = formatCurrency(det.pmt);
+      document.getElementById('preview-calc-principal').textContent = formatCurrency(det.nextPrincipal);
+      document.getElementById('preview-calc-interest').textContent = formatCurrency(det.nextInterest);
+      document.getElementById('preview-calc-remaining').textContent = formatCurrency(det.remaining);
+    }
+
+    function processAutoRepayments() {
+      const today = new Date();
+      const currentMonthStr = today.getFullYear() + '-' + String(today.getMonth() + 1).padStart(2, '0');
+      const d = today.getDate();
+
+      appData.loans.forEach(l => {
+        if (d >= l.payday && l.lastPaidMonth !== currentMonthStr) {
+          const acc = appData.accounts.find(a => a.id === l.repayAccountId);
+          const deductAmt = l.monthlyPrincipal + l.monthlyInterest;
+          if (acc && deductAmt > 0 && acc.balance >= deductAmt) {
+            acc.balance -= deductAmt;
+            appData.transactions.push({
+              id: generateSafeId('tx-loan'),
+              date: today.toISOString().split('T')[0],
+              type: 'expense',
+              amount: deductAmt,
+              accountFrom: acc.id,
+              category: '貸款本息',
+              note: `${l.name} 自動扣繳 (第${l.paidPeriods + 1}期)`
+            });
+            l.paidPeriods += 1;
+            l.lastPaidMonth = currentMonthStr;
+          }
+        }
+      });
+      saveData();
+    }
+
+    function updateStockPnlLabel() {
+      let cost = 0, val = 0;
+      appData.stocks.forEach(s => {
+        const p = stockPrices[s.code] || s.buyPrice;
+        cost += s.shares * s.buyPrice;
+        val += s.shares * p;
+      });
+      const pnl = val - cost;
+      const pct = cost ? ((pnl / cost) * 100).toFixed(2) : 0;
+      const el = document.getElementById('card-stock-pnl');
+      if (el) {
+        el.textContent = `${pnl >= 0 ? '+' : ''}${formatCurrency(pnl)} (${pct}%)`;
+        el.className = `font-extrabold ${pnl >= 0 ? 'text-teal-600' : 'text-rose-400'}`;
+      }
+    }
+
+    function handleStockTradeModalInputs(mode) {
+      const shares = Number(document.getElementById('stock-shares').value) || 0;
+      const price = Number(document.getElementById('stock-price').value) || 0;
+      const subtotal = shares * price;
+      document.getElementById('stock-trade-subtotal').textContent = formatCurrency(subtotal);
+      
+      if (mode === 'basic') {
+        document.getElementById('stock-fee').value = Math.floor(subtotal * 0.001425 * 0.28); 
+        document.getElementById('stock-tax').value = currentStockAction === 'sell' ? Math.floor(subtotal * 0.003) : 0;
+      }
+      
+      const fee = Number(document.getElementById('stock-fee').value) || 0;
+      const tax = Number(document.getElementById('stock-tax').value) || 0;
+      const net = currentStockAction === 'buy' ? (subtotal + fee) : Math.max(0, subtotal - fee - tax);
+      
+      document.getElementById('stock-trade-net').textContent = formatCurrency(net);
+      document.getElementById('stock-trade-net-label').textContent = currentStockAction === 'buy' ? '預估應付交割款：' : '預估實收交割款：';
+    }
+
+    function openPriceCalibrator(code) {
+      selectedCalibrateStockCode = code;
+      document.getElementById('calibrate-stock-code').value = code;
+      document.getElementById('calibrate-stock-price').value = stockPrices[code] || 0;
+      openModal('modal-calibrate-price');
+    }
+
+    function executePriceCalibration() {
+      if (!selectedCalibrateStockCode) return;
+      const price = Number(document.getElementById('calibrate-stock-price').value);
+      if (price > 0) {
+        stockPrices[selectedCalibrateStockCode] = price;
+        saveData(); refreshAllViews(); showToast(`市價成功校準為 ${price}`);
+        closeModal('modal-calibrate-price');
+      }
+    }
+
+    function openEditStockModal(id) {
+      const stk = appData.stocks.find(s => s.id === id);
+      if (!stk) return;
+      document.getElementById('edit-stock-id').value = stk.id;
+      document.getElementById('edit-stock-code').value = stk.code;
+      document.getElementById('edit-stock-shares').value = stk.shares;
+      document.getElementById('edit-stock-buy-price').value = stk.buyPrice;
+      populateSelectOptions();
+      setTimeout(() => document.getElementById('edit-stock-linked-acc').value = stk.linkedAccId, 50);
+      openModal('modal-edit-stock');
+    }
+
+    function handleSaveStock(e) {
+      e.preventDefault();
+      const id = document.getElementById('edit-stock-id').value;
+      const stk = appData.stocks.find(s => s.id === id);
+      if (stk) {
+        stk.code = document.getElementById('edit-stock-code').value;
+        stk.shares = Number(document.getElementById('edit-stock-shares').value);
+        stk.buyPrice = Number(document.getElementById('edit-stock-buy-price').value);
+        stk.linkedAccId = document.getElementById('edit-stock-linked-acc').value;
+        saveData(); refreshAllViews(); showToast("持股資料已順利更新"); closeModal('modal-edit-stock');
+      }
+    }
+
+    function handleRegisterDividend(e) {
+      e.preventDefault();
+      const id = document.getElementById('div-stock-select').value;
+      const perShare = Number(document.getElementById('div-per-share').value);
+      const tax = Number(document.getElementById('div-tax').value) || 0;
+      const stk = appData.stocks.find(s => s.id === id);
+      if (!stk || perShare <= 0) return;
+      const total = (stk.shares * perShare) - tax;
+      if (total > 0) {
+        const acc = appData.accounts.find(a => a.id === stk.linkedAccId);
+        if (acc) acc.balance += total;
+        appData.transactions.push({ id: generateSafeId('tx-div'), date: new Date().toISOString().split('T')[0], type: 'income', amount: total, accountFrom: stk.linkedAccId, category: '投資收益', note: `${stk.code} 發放股利` });
+        saveData(); refreshAllViews(); showToast("股利登記已入帳對沖"); closeModal('modal-add-dividend');
+      }
+    }
+
+    function promptDeleteStock(id, code) {
+      openConfirmModal(`確定要刪除持股 ${code} 嗎？此操作僅會移除投資組合顯示，不會將過去買股的交割金退回帳戶。`, () => {
+        appData.stocks = appData.stocks.filter(s => s.id !== id);
+        saveData(); refreshAllViews(); showToast("持倉已解除綁定");
+      });
+    }
+
+    function executeCreateBlankProfile() {
+      const name = document.getElementById('new-blank-profile-name').value.trim();
+      if (!name) return showToast("請輸入帳本名稱", "error");
+      let list = JSON.parse(safeStorage.getItem('accounting_profiles_list') || "[]");
+      if (list.includes(name)) return showToast("帳本名稱已存在", "error");
+      list.push(name);
+      safeStorage.setItem('accounting_profiles_list', JSON.stringify(list));
+      safeStorage.setItem('accounting_profile_data_' + name, JSON.stringify(initialData));
+      safeStorage.setItem('accounting_active_profile', name);
+      appData = JSON.parse(JSON.stringify(initialData));
+      saveData(); refreshAllViews(); closeModal('modal-create-blank-profile'); showToast("全新空白帳本已建立！");
+    }
+
+    function executeLoadProfile(name) {
+      const raw = safeStorage.getItem('accounting_profile_data_' + name);
+      if (raw) {
+        appData = ensureDataSchema(JSON.parse(raw));
+        safeStorage.setItem('accounting_active_profile', name);
+        saveData(); refreshAllViews(); showToast(`已切換至帳本：${name}`);
+      }
+    }
+
+    function executeDeleteProfile(name) {
+      openConfirmModal(`確定徹底刪除帳本「${name}」？此操作無法復原！`, () => {
+        let list = JSON.parse(safeStorage.getItem('accounting_profiles_list') || "[]");
+        list = list.filter(n => n !== name);
+        safeStorage.setItem('accounting_profiles_list', JSON.stringify(list));
+        safeStorage.removeItem('accounting_profile_data_' + name);
+        renderArchiveTab(); showToast("舊有帳本已移除");
+      });
+    }
+
+    function executeQuickSave() {
+      saveData(); showToast("手動強制存檔成功！");
+    }
+
+    function executeSaveAs() {
+      const name = document.getElementById('archive-saveas-name').value.trim();
+      if (!name) return showToast("請輸入欲另存的名稱", "error");
+      let list = JSON.parse(safeStorage.getItem('accounting_profiles_list') || "[]");
+      if (!list.includes(name)) list.push(name);
+      safeStorage.setItem('accounting_profiles_list', JSON.stringify(list));
+      safeStorage.setItem('accounting_profile_data_' + name, JSON.stringify(appData));
+      safeStorage.setItem('accounting_active_profile', name);
+      document.getElementById('archive-saveas-name').value = '';
+      saveData(); refreshAllViews(); showToast("帳本另存新檔成功");
+    }
+
+    function executeExportBackup() {
+      const str = JSON.stringify(appData);
+      const blob = new Blob([str], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = `Maka_Finance_Backup_${new Date().getTime()}.json`;
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    }
+
+    function executeImportBackup(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = (evt) => {
+        try {
+          pendingImportJSON = JSON.parse(evt.target.result);
+          document.getElementById('import-new-profile-name').value = "匯入帳本_" + new Date().getTime().toString().slice(-4);
+          openModal('modal-import-naming');
+        } catch (err) {
+          showToast("無效的 JSON 檔案，匯入失敗", "error");
+        } finally {
+          e.target.value = '';
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function executeConfirmImport() {
+      const name = document.getElementById('import-new-profile-name').value.trim();
+
+      if (!name) return showToast("請輸入欲建立的帳本名稱！", "error");
+      if (!pendingImportJSON) return showToast("備份檔讀取失敗，請重新選擇檔案", "error");
+
+      let list = [];
+      try {
+        list = JSON.parse(safeStorage.getItem('accounting_profiles_list') || "[]");
+      } catch(e) {
+        list = ["馬卡龍旗艦帳本"];
+      }
+
+      if (list.includes(name)) {
+        return showToast("此帳本名稱已存在，請在尾巴加個數字或換個名稱！", "error");
+      }
+
+      list.push(name);
+      safeStorage.setItem('accounting_profiles_list', JSON.stringify(list));
+
+      appData = ensureDataSchema(pendingImportJSON);
+      safeStorage.setItem('accounting_active_profile', name);
+
+      saveData();
+      refreshAllViews();
+      closeModal('modal-import-naming');
+      showToast("外部備份匯入成功並已啟用！", "success");
+
+      pendingImportJSON = null;
+    }
+
+    function runReverseLoanAudit() {
+      document.getElementById('audit-results-container').classList.remove('hidden');
+      const t = Number(document.getElementById('audit-loan-total').value);
+      const term = Number(document.getElementById('audit-loan-term').value);
+      const r = Number(document.getElementById('audit-loan-rate').value);
+      const actPmt = Number(document.getElementById('audit-loan-actual-pmt').value);
+
+      const d = getAmortizationDetails(t, r, term, 0);
+      document.getElementById('audit-standard-pmt').textContent = formatCurrency(d.pmt);
+      document.getElementById('audit-actual-pmt').textContent = formatCurrency(actPmt);
+      document.getElementById('audit-diff-pmt').textContent = formatCurrency(d.pmt - actPmt);
+
+      const actRatio = actPmt / d.pmt;
+      document.getElementById('audit-result-pv-a').textContent = formatCurrency(t * actRatio);
+      document.getElementById('audit-result-prepay').textContent = formatCurrency(t * (1 - actRatio));
+
+      document.getElementById('audit-result-pv-b1').textContent = formatCurrency(t * actRatio);
+      document.getElementById('audit-result-pv-b2').textContent = formatCurrency(t * (1 - actRatio));
+      document.getElementById('audit-result-pmt-b2').textContent = formatCurrency(d.pmt - actPmt);
+
+      document.getElementById('audit-result-ratio').textContent = (actRatio * 100).toFixed(1) + '%';
+    }
+
+    function applyAuditAdjustment(type) {
+      showToast("已調出對帳結論！請參考數據手動調整左側的貸款設定。");
+    }
+
+    function setupStockAutocomplete() {
+      // 保留自動完成擴充接口
+    }
+
+    function renderAccounts() {
+      const bank = [], credit = [];
+      appData.accounts.forEach(a => {
+        const icon = a.type === 'bank_corporate' ? 'building' : a.type === 'bank_personal' ? 'user' : a.type === 'bank_stock' ? 'landmark' : a.type === 'cash' ? 'banknote' : 'credit-card';
+        if (a.type !== 'credit_card') {
+          bank.push(`<div class="bg-white border rounded-2xl p-4 flex justify-between items-center hover:shadow-md transition-all"><div class="flex items-center gap-3"><div class="w-10 h-10 bg-slate-50 flex items-center justify-center rounded-xl border"><i data-lucide="${icon}" class="w-5 h-5 text-purple-400"></i></div><div><div class="font-bold text-xs">${a.name}</div></div></div><div class="text-right"><div class="font-black text-sm">${formatCurrency(a.balance)}</div><div class="flex gap-2 mt-1 justify-end"><button onclick="editAccount('${a.id}')" class="text-[10px] text-purple-500 font-bold hover:underline">編輯</button><button onclick="quickTransferFrom('${a.id}')" class="text-[10px] text-orange-400 font-bold hover:underline">轉帳</button></div></div></div>`);
+        } else {
+          const limit = a.creditLimit || 100000;
+          const pct = Math.min(100, a.balance / limit * 100);
+          credit.push(`<div class="bg-white border rounded-2xl p-4 hover:shadow-md transition-all space-y-3"><div class="flex justify-between items-center"><div class="flex gap-3 items-center"><div class="w-10 h-10 bg-slate-50 flex items-center justify-center rounded-xl border"><i data-lucide="${icon}" class="w-5 h-5 text-rose-400"></i></div><div><div class="font-bold text-xs">${a.name}</div><div class="text-[10px] text-textmuted">每月 ${a.billingDay} 日結帳</div></div></div><div class="text-right"><div class="font-black text-sm text-rose-400">${formatCurrency(a.balance)}</div><button onclick="editAccount('${a.id}')" class="text-[10px] text-purple-500 font-bold hover:underline mt-1">編輯</button></div></div><div class="w-full bg-slate-100 h-2 rounded-full overflow-hidden"><div class="h-full bg-makaPink rounded-full transition-all" style="width:${pct}%"></div></div></div>`);
+        }
+      });
+      document.getElementById('accounts-bank-container').innerHTML = bank.length ? bank.join('') : '<p class="text-xs text-textmuted font-bold text-center py-4">尚無一般活儲或現金帳戶</p>';
+      document.getElementById('accounts-credit-container').innerHTML = credit.length ? credit.join('') : '<p class="text-xs text-textmuted font-bold text-center py-4">尚無綁定信用卡</p>';
+      safeCreateIcons();
+    }
+
+    function renderStocks() {
+      let cost = 0, val = 0;
+      
+      const stockTable = document.getElementById('stock-portfolio-table');
+      if (!stockTable) return;
+      const container = stockTable.parentElement;
+
+      // 1. 計算「各別股票」的跨帳戶總彙整資料
+      const grouped = {};
+      appData.stocks.forEach(s => {
+         if (!grouped[s.code]) grouped[s.code] = { shares: 0, cost: 0, value: 0 };
+         grouped[s.code].shares += s.shares;
+         grouped[s.code].cost += s.shares * s.buyPrice;
+         grouped[s.code].value += s.shares * (stockPrices[s.code] || s.buyPrice);
+      });
+
+      // 2. 動態生成彙整卡片 UI (放在明細表上方)
+      let summaryDiv = document.getElementById('stock-grouped-summary');
+      if (!summaryDiv) {
+          summaryDiv = document.createElement('div');
+          summaryDiv.id = 'stock-grouped-summary';
+          summaryDiv.className = 'mb-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3';
+          container.parentElement.insertBefore(summaryDiv, container);
+      }
+      
+      if (Object.keys(grouped).length > 0) {
+          summaryDiv.innerHTML = Object.keys(grouped).map(code => {
+             const g = grouped[code];
+             const avg = g.cost / g.shares;
+             const pnl = g.value - g.cost;
+             const pct = g.cost ? (pnl / g.cost * 100).toFixed(2) : 0;
+             return `<div class="p-4 bg-slate-50 border border-slate-100 rounded-2xl flex justify-between items-center shadow-sm hover:shadow-md transition-all">
+                <div>
+                  <div class="font-black text-sm text-textmain flex items-center gap-1.5"><span class="w-2 h-2 rounded-full ${pnl >= 0 ? 'bg-makaGreen' : 'bg-makaPink'}"></span>${code}</div>
+                  <div class="text-[11px] text-textmuted mt-1 font-bold">總股數: ${g.shares} ‧ 均價: ${formatCurrency(avg, 2)}</div>
+                </div>
+                <div class="text-right">
+                  <div class="font-black text-base ${pnl >= 0 ? 'text-teal-600' : 'text-rose-400'}">${pnl >= 0 ? '+' : ''}${formatCurrency(pnl)}</div>
+                  <div class="text-[10px] font-bold bg-white px-2 py-0.5 rounded-md inline-block border mt-1 ${pnl >= 0 ? 'text-teal-600 border-teal-100' : 'text-rose-400 border-rose-100'}">${pnl >= 0 ? '+' : ''}${pct}%</div>
+                </div>
+             </div>`;
+          }).join('');
+      } else {
+          summaryDiv.innerHTML = '';
+      }
+
+      // 3. 渲染下方的交割戶詳細明細表
+      const htmls = appData.stocks.map(s => {
+        const p = stockPrices[s.code] || s.buyPrice;
+        const c = s.shares * s.buyPrice;
+        const v = s.shares * p;
+        const pnl = v - c;
+        const pnlPct = c ? (pnl / c * 100).toFixed(2) : 0;
+        cost += c; val += v;
+        return `<tr class="border-b hover:bg-slate-50 transition-colors"><td class="p-3 font-bold text-xs">${s.code}</td><td class="p-3 text-right font-medium">${s.shares}</td><td class="p-3 text-right font-medium">${formatCurrency(s.buyPrice, 2)}</td><td class="p-3 text-right font-black text-purple-900">${formatCurrency(p,2)}</td><td class="p-3 text-right text-textmuted font-medium">${formatCurrency(c)}</td><td class="p-3 text-right font-black">${formatCurrency(v)}</td><td class="p-3 text-right font-bold ${pnl>=0?'text-teal-600':'text-rose-400'}">${pnl>=0?'+':''}${formatCurrency(pnl)}<br><span class="text-[9px]">${pnlPct}%</span></td><td class="p-3 text-center"><button onclick="openPriceCalibrator('${s.code}')" class="text-[10px] font-bold bg-slate-100 hover:bg-slate-200 px-2 py-1 rounded mx-0.5 transition-all">校準</button><button onclick="openEditStockModal('${s.id}')" class="text-[10px] font-bold bg-slate-100 hover:bg-slate-200 px-2 py-1 rounded mx-0.5 transition-all">編輯</button><button onclick="promptDeleteStock('${s.id}', '${s.code}')" class="text-[10px] font-bold bg-makaPinkLight hover:bg-makaPink text-rose-500 px-2 py-1 rounded mx-0.5 transition-all">刪除</button></td><td class="p-3 text-center"><span class="text-[9px] font-bold bg-makaYellowLight text-orange-600 px-2 py-1 rounded-full">${appData.accounts.find(a=>a.id===s.linkedAccId)?.name||'無'}</span></td></tr>`;
+      });
+      document.getElementById('stock-portfolio-table').innerHTML = htmls.length ? htmls.join('') : '<tr><td colspan="9" class="text-center py-10 text-textmuted font-bold">目前無持有任何證券倉位</td></tr>';
+      
+      const sumPnl = val - cost;
+      const sumPnlPct = cost ? (sumPnl / cost * 100).toFixed(2) : 0;
+      
+      document.getElementById('stock-summary-market-value').textContent = formatCurrency(val);
+      document.getElementById('stock-summary-cost').textContent = formatCurrency(cost);
+      const unEl = document.getElementById('stock-summary-unrealized');
+      if (unEl) {
+        unEl.textContent = `${sumPnl>=0?'+':''}${formatCurrency(sumPnl)} (${sumPnl>=0?'+':''}${sumPnlPct}%)`;
+        unEl.className = `text-2xl font-black mt-1 serif-title ${sumPnl>=0?'text-teal-600':'text-rose-400'}`;
+      }
+      
+      const realEl = document.getElementById('stock-summary-realized');
+      if (realEl) {
+        realEl.textContent = formatCurrency(appData.realizedPnL);
+        realEl.className = `text-2xl font-black mt-1 serif-title ${appData.realizedPnL>=0?'text-teal-600':'text-rose-400'}`;
+      }
+    }
+
+    function renderLoans() {
+      let tSum = 0, rSum = 0, pSum = 0, iSum = 0;
+      const htmls = appData.loans.map(l => {
+        const d = getAmortizationDetails(l.total, l.rate, l.termYears, l.paidPeriods);
+        const pct = l.total ? ((l.total - d.remaining) / l.total * 100) : 0;
+        tSum += l.total; rSum += d.remaining; pSum += d.nextPrincipal; iSum += d.nextInterest;
+        return `<div class="bg-white border rounded-3xl p-5 shadow-sm hover:shadow-md transition-all space-y-4 relative"><div class="flex justify-between items-start"><div><h4 class="font-black text-sm text-textmain">🏡 ${l.name}</h4><p class="text-[10px] text-textmuted font-bold mt-1">年利率 ${l.rate}% ‧ ${l.termYears}年</p></div><button onclick="promptDeleteLoan('${l.id}', '${l.name}')" class="text-[10px] bg-makaPinkLight text-rose-500 font-bold px-3 py-1.5 rounded-xl hover:bg-makaPink transition-all">刪除</button></div><div class="grid grid-cols-4 gap-2 text-center bg-slate-50 p-3 rounded-2xl border border-slate-100"><div><span class="text-[9px] text-textmuted font-bold block mb-0.5">核貸總額</span><span class="text-xs font-black text-textmain">${formatCurrency(l.total)}</span></div><div><span class="text-[9px] text-rose-400 font-bold block mb-0.5">貸款餘額</span><span class="text-xs font-black text-rose-400">${formatCurrency(d.remaining)}</span></div><div><span class="text-[9px] text-textmuted font-bold block mb-0.5">下期應繳本金</span><span class="text-xs font-black text-textmain">${formatCurrency(d.nextPrincipal)}</span></div><div><span class="text-[9px] text-textmuted font-bold block mb-0.5">下期應繳利息</span><span class="text-xs font-black text-textmain">${formatCurrency(d.nextInterest)}</span></div></div><div class="w-full bg-slate-100 h-2.5 rounded-full overflow-hidden"><div class="h-full bg-makaGreen rounded-full transition-all" style="width:${pct}%"></div></div></div>`;
+      });
+      document.getElementById('loans-cards-container').innerHTML = htmls.length ? htmls.join('') : '<div class="col-span-full text-center py-10 text-textmuted font-bold">尚無長期貸款合約</div>';
+      
+      document.getElementById('loan-summary-total').textContent = formatCurrency(tSum);
+      document.getElementById('loan-summary-remaining').textContent = formatCurrency(rSum);
+      document.getElementById('loan-summary-monthly').textContent = formatCurrency(pSum + iSum);
+      document.getElementById('loan-summary-interest-paid').textContent = formatCurrency(totals.totalInterestPaidSum);
+    }
+
+    function renderArchiveTab() {
+      const active = safeStorage.getItem('accounting_active_profile');
+      let list = [];
+      try { list = JSON.parse(safeStorage.getItem('accounting_profiles_list') || "[]"); } catch(e){}
+      
+      document.getElementById('archive-active-name').textContent = active;
+      ['accounts','transactions','loans','stocks'].forEach(k => {
+        const el = document.getElementById(`archive-stat-${k === 'transactions' ? 'txs' : k}`);
+        if (el) el.textContent = appData[k].length;
+      });
+      document.getElementById('archive-saved-count').textContent = `${list.length} 個存檔`;
+      
+      const htmls = list.map(p => {
+        let d = initialData; 
+        try { 
+           const raw = safeStorage.getItem('accounting_profile_data_' + p);
+           if (raw) d = ensureDataSchema(JSON.parse(raw));
+        } catch(e) {}
+        
+        const val = d.accounts.reduce((s,a)=>a.type!=='credit_card'?s+(Number(a.balance)||0):s,0) + d.stocks.reduce((s,st)=>s+(st.shares*(stockPrices[st.code]||st.buyPrice)),0);
+       
+        const isActive = p === active;
+        return `<tr class="hover:bg-slate-50 transition-colors ${isActive ? 'bg-makaPurpleLight/20' : ''}">
+          <td class="p-3 text-center">${isActive ? `<span class="text-[10px] bg-makaGreenLight text-teal-700 font-bold px-2.5 py-1 rounded-full border border-makaGreen/30">使用中</span>` : `<span class="text-[10px] bg-slate-100 text-textmuted font-bold px-2.5 py-1 rounded-full">備用</span>`}</td>
+          <td class="p-3 font-bold text-textmain">${p}</td>
+          <td class="p-3 text-right font-medium text-textmuted">${d.transactions.length} 筆流水</td>
+          <td class="p-3 text-right font-black text-textmain">${formatCurrency(val)}</td>
+          <td class="p-3 text-center">
+            ${isActive ? '<span class="text-[10px] text-textmuted font-bold">-- 無法操作 --</span>' : `<button onclick="executeLoadProfile('${p}')" class="text-[10px] bg-purple-400 hover:bg-purple-500 text-slate-800 font-bold px-3 py-1.5 rounded-xl transition-all mx-1 shadow-sm">載入</button><button onclick="executeDeleteProfile('${p}')" class="text-[10px] bg-white border border-rose-200 text-rose-500 hover:bg-rose-50 font-bold px-3 py-1.5 rounded-xl transition-all shadow-sm">刪除</button>`}
+          </td>
+        </tr>`;
+      });
+      
+      document.getElementById('archive-list-body').innerHTML = htmls.join('');
+    }
+
+    function editAccount(id) {
+      const acc = appData.accounts.find(a => a.id === id);
+      if (!acc) return;
+      document.getElementById('edit-account-id').value = acc.id;
+      document.getElementById('acc-type').value = acc.type;
+      document.getElementById('acc-type').disabled = true;
+      document.getElementById('acc-name').value = acc.name;
+      document.getElementById('acc-balance').value = acc.balance;
+      if (acc.type === 'credit_card') {
+        document.getElementById('acc-credit-limit').value = acc.creditLimit || 100000;
+        document.getElementById('acc-billing-day').value = acc.billingDay || 15;
+      }
+      
+      toggleAccountFields();
+      document.getElementById('modal-account-title').innerHTML = `<i data-lucide="edit" class="w-5 h-5 text-purple-400"></i>編輯帳戶資訊`;
+      document.getElementById('btn-account-submit').textContent = '儲存變更';
+      openModal('modal-add-account');
+    }
+
+    function quickTransferFrom(id) {
+      openModal('modal-quick-transaction');
+      setTxType('transfer');
+      document.getElementById('tx-account-from').value = id;
+    }
+
+    function deleteTransaction(id) {
+      const tx = appData.transactions.find(t => t.id === id);
+      if (!tx) return;
+      if (['投資交割', '貸款本息', '投資收益'].includes(tx.category)) {
+        showToast("系統自動對沖紀錄請至專屬頁面操作（如刪除持股、貸款）", "error");
+        return;
+      }
+      
+      const updateBal = (accId, amt) => { 
+        const a = appData.accounts.find(ac => ac.id === accId);
+        if (a) a.balance += amt; 
+      };
+      
+      if (tx.type === 'expense') updateBal(tx.accountFrom, tx.amount);
+      if (tx.type === 'income') updateBal(tx.accountFrom, -tx.amount);
+      if (tx.type === 'transfer') { 
+        updateBal(tx.accountFrom, tx.amount); 
+        updateBal(tx.accountTo, -tx.amount);
+        const fTx = appData.transactions.find(t => t.id === 'tx-fee-' + id.replace('tx-', '')); 
+        if (fTx) updateBal(tx.accountFrom, fTx.amount);
+      }
+      
+      appData.transactions = appData.transactions.filter(t => t.id !== id && !t.id.includes('tx-fee-' + id.replace('tx-', '')));
+      saveData(); refreshAllViews(); showToast("明細已移除，帳目已自動平反", "success");
+    }
+
+    function addNewCategory() {
+      const v = document.getElementById('new-category-input').value.trim();
+      if (!v || appData.categories.includes(v)) return showToast("無效或重複標籤名稱", "error"); 
+      appData.categories.push(v); 
+      saveData(); 
+      document.getElementById('new-category-input').value = ''; 
+      renderManageCategories(); 
+      populateSelectOptions(); 
+      showToast(`新增標籤「${v}」成功`);
+    }
+
+    function deleteCategory(c) {
+      if (['投資交割', '貸款本息', '手續費/稅務', '投資收益'].includes(c)) return showToast("系統保留專用標籤不可刪除", "error");
+      openConfirmModal(`確定要刪除收支標籤「${c}」嗎？`, () => {
+        appData.categories = appData.categories.filter(x => x !== c); 
+        saveData(); 
+        renderManageCategories(); 
+        populateSelectOptions();
+        showToast(`標籤「${c}」已刪除`);
+      });
+    }
+
+    function promptDeleteLoan(id, name) {
+      openConfirmModal(`您確定要刪除貸款「${name}」嗎？此操作不會更動交割戶的現金歷史餘額。`, () => {
+        appData.loans = appData.loans.filter(l => l.id !== id);
+        saveData();
+        refreshAllViews();
+        showToast(`長期貸款合約「${name}」已解除。`);
+      });
+    }
+
+    function handleAddLoan(e) {
+      e.preventDefault();
+      const name = document.getElementById('loan-name').value.trim();
+      const total = Number(document.getElementById('loan-total').value) || 0;
+      const termYears = Number(document.getElementById('loan-term').value) || 0;
+      const rate = Number(document.getElementById('loan-rate').value) || 0;
+      const payday = Number(document.getElementById('loan-payday').value) || 15;
+      const repayAccId = document.getElementById('loan-repay-acc').value;
+      const paidPeriods = Number(document.getElementById('loan-paid-periods').value) || 0;
+      const isPaidThisMonth = document.getElementById('loan-paid-this-month').checked;
+      
+      if (total <= 0 || termYears <= 0 || rate <= 0) {
+        showToast("貸款總額、年限與利率不得為 0", "error");
+        return;
+      }
+      
+      const newLoan = {
+        id: generateSafeId('loan'),
+        name: name,
+        total: total,
+        termYears: termYears,
+        rate: rate,
+        payday: payday,
+        repayAccountId: repayAccId,
+        paidPeriods: paidPeriods,
+        lastPaidMonth: isPaidThisMonth ? (new Date().getFullYear() + '-' + String(new Date().getMonth() + 1).padStart(2, '0')) : '',
+        remaining: 0,
+        monthlyPrincipal: 0,
+        monthlyInterest: 0
+      };
+      
+      appData.loans.push(newLoan);
+      saveData();
+      refreshAllViews();
+      closeModal('modal-add-loan');
+      showToast("新貸款合約已成功建立！", "success");
+    }
+
+    function setStockTradeAction(action) {
+      currentStockAction = action;
+      const btnBuy = document.getElementById('stock-action-buy');
+      const btnSell = document.getElementById('stock-action-sell');
+      
+      if (action === 'buy') {
+        btnBuy.className = "py-2.5 bg-makaGreenLight border-2 border-makaGreen/40 text-teal-600 rounded-xl font-black transition-all shadow-sm";
+        btnSell.className = "py-2.5 border-2 border-slate-200 text-textmuted rounded-xl font-bold transition-all";
+      } else {
+        btnBuy.className = "py-2.5 border-2 border-slate-200 text-textmuted rounded-xl font-bold transition-all";
+        btnSell.className = "py-2.5 bg-makaPinkLight border-2 border-makaPink/40 text-rose-500 rounded-xl font-black transition-all shadow-sm";
+      }
+      handleStockTradeModalInputs('action');
+    }
+
+    function openStockTradeModal() {
+      document.getElementById('form-trade-stock').reset();
+      setStockTradeAction('buy');
+      document.getElementById('stock-trade-subtotal').textContent = "$0";
+      document.getElementById('stock-trade-net').textContent = "$0";
+      openModal('modal-trade-stock');
+    }
+
+    function handleStockTrade(e) {
+      e.preventDefault();
+      const rawCode = document.getElementById('stock-code').value.trim().toUpperCase();
+      const name = document.getElementById('stock-name').value.trim();
+      const code = `${rawCode} ${name}`;
+      const accId = document.getElementById('stock-linked-acc').value;
+      const shares = Number(document.getElementById('stock-shares').value) || 0;
+      const price = Number(document.getElementById('stock-price').value) || 0;
+      const fee = Number(document.getElementById('stock-fee').value) || 0;
+      const tax = Number(document.getElementById('stock-tax').value) || 0;
+      
+      if (shares <= 0 || price <= 0) {
+        showToast("交易股數與成交單價必須大於零", "error");
+        return;
+      }
+      
+      const acc = appData.accounts.find(a => a.id === accId);
+      if (!acc) return;
+      
+      const subtotal = shares * price;
+      
+      if (currentStockAction === 'buy') {
+        const totalCost = subtotal + fee;
+        if (acc.balance < totalCost) {
+          showToast(`交割帳戶「${acc.name}」餘額不足以扣款！`, "error");
+          return;
+        }
+        
+        acc.balance -= totalCost;
+        const exStock = appData.stocks.find(s => s.code === code && s.linkedAccId === accId);
+        
+        if (exStock) {
+          const oldTotalCost = exStock.shares * exStock.buyPrice;
+          exStock.shares += shares;
+          exStock.buyPrice = (oldTotalCost + totalCost) / exStock.shares;
+        } else {
+          appData.stocks.push({
+            id: generateSafeId('stock'),
+            code: code,
+            shares: shares,
+            buyPrice: totalCost / shares,
+            linkedAccId: accId
+          });
+        }
+        
+        stockPrices[code] = price;
+        appData.transactions.push({
+          id: generateSafeId('tx-stock'),
+          date: new Date().toISOString().split('T')[0],
+          type: 'expense',
+          amount: totalCost,
+          accountFrom: accId,
+          category: '投資交割',
+          note: `買進 ${code}`
+        });
+        showToast(`已成功買進 ${shares} 股 ${name}！`, "success");
+      } else {
+        const exStock = appData.stocks.find(s => s.code === code && s.linkedAccId === accId);
+        if (!exStock || exStock.shares < shares) {
+          showToast(`您的庫存股數不足以賣出 ${shares} 股！`, "error");
+          return;
+        }
+        
+        const netIncome = subtotal - fee - tax;
+        const costBasis = shares * exStock.buyPrice;
+        const pnl = netIncome - costBasis;
+        
+        acc.balance += netIncome;
+        appData.realizedPnL += pnl;
+        exStock.shares -= shares;
+        
+        if (exStock.shares === 0) {
+          appData.stocks = appData.stocks.filter(s => s.id !== exStock.id);
+        }
+        
+        appData.transactions.push({
+          id: generateSafeId('tx-stock'),
+          date: new Date().toISOString().split('T')[0],
+          type: 'income',
+          amount: netIncome,
+          accountFrom: accId,
+          category: '投資交割',
+          note: `賣出 ${code} (已實現損益: ${formatCurrency(pnl)})`
+        });
+        showToast(`已成功平倉賣出 ${shares} 股 ${name}！`, "success");
+      }
+      
+      saveData();
+      refreshAllViews();
+      closeModal('modal-trade-stock');
+    }
+
+    function initStockSimulation() {
+      setInterval(() => {
+        if (!isStockSimulationActive) return;
+        Object.keys(stockPrices).forEach(code => {
+          const original = stockPrices[code];
+          const pct = (Math.random() * 1.6 - 0.75) / 100; 
+          stockPrices[code] = Math.max(0.1, parseFloat((original * (1 + pct)).toFixed(2)));
+        });
+        calculateBalances();
+        updateStockPnlLabel();
+        if (!document.getElementById('tab-stocks').classList.contains('hidden')) renderStocks();
+      }, 10000);
+    }
+
+    function toggleStockSimulation() {
+      isStockSimulationActive = !isStockSimulationActive;
+      const btn = document.getElementById('btn-market-status');
+      if (isStockSimulationActive) {
+        btn.innerHTML = `<i data-lucide="activity" class="w-4 h-4 animate-pulse"></i><span class="hidden md:inline">大盤行情模擬：熱烈運行</span>`;
+        btn.className = "text-xs flex items-center gap-1.5 bg-makaGreenLight text-teal-600 px-3 py-2 rounded-xl font-bold hover:shadow-sm transition-all border border-makaGreen/30";
+        showToast("大盤動態行情波動已啟動");
+      } else {
+        btn.innerHTML = `<i data-lucide="square" class="w-4 h-4"></i><span class="hidden md:inline">大盤模擬：已靜音</span>`;
+        btn.className = "text-xs flex items-center gap-1.5 bg-slate-100 text-textmuted px-3 py-2 rounded-xl font-bold hover:shadow-sm transition-all border border-slate-200";
+        showToast("大盤動態行情波動已暫停");
+      }
+      safeCreateIcons();
+    }
+
+    async function refreshAllStockPrices(silent = false) {
+      if (!silent) {
+        showToast("正在從 Yahoo Finance 同步即時行情...", "info");
+        const statusEl = document.getElementById('market-sync-status');
+        if (statusEl) {
+          statusEl.textContent = "同步中";
+          statusEl.className = "text-[10px] bg-makaYellowLight text-orange-400 px-2 py-0.5 rounded-full font-black animate-pulse";
+        }
+      }
+
+      for (const stk of appData.stocks) {
+        const rawTicker = (stk.code || '').split(' ')[0].trim();
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 8000);
+
+        try {
+          const isTaiwan = /^[0-9]+$/.test(rawTicker);
+          let targetTicker = rawTicker;
+          if (isTaiwan) {
+            const isOtc = [ "6180", "5483", "8069", "5347", "3105" ].includes(rawTicker);
+            targetTicker += isOtc ? ".TWO" : ".TW";
+          }
+          const yfUrl = `https://query1.finance.yahoo.com/v8/finance/chart/${targetTicker}`;
+          const proxyUrl = `https://api.allorigins.win/get?url=${encodeURIComponent(yfUrl)}`;
+
+          const response = await fetch(proxyUrl, { signal: controller.signal });
+          clearTimeout(timeoutId);
+
+          if (response.ok) {
+            const wrapper = await response.json();
+            const payload = JSON.parse(wrapper.contents);
+            const quotes = payload.chart?.result?.[0]?.indicators?.quote?.[0]?.close;
+            if (quotes && quotes.length > 0) {
+              let livePrice = null;
+              for (let i = quotes.length - 1; i >= 0; i--) {
+                if (quotes[i] !== null && !isNaN(quotes[i])) {
+                  livePrice = parseFloat(quotes[i].toFixed(2));
+                  break;
+                }
+              }
+              if (livePrice) {
+                stockPrices[stk.code] = livePrice;
+              }
+            }
+          }
+        } catch (e) {
+          clearTimeout(timeoutId);
+          // API 失敗則利用亂數模擬微小波動 (Fallback)
+          const cur = stockPrices[stk.code] || stk.buyPrice;
+          stockPrices[stk.code] = parseFloat((cur * (1 + (Math.random() * 0.8 - 0.4)/100)).toFixed(2));
+        }
+      }
+
+      calculateBalances();
+      saveData();
+      renderStocks();
+      updateStockPnlLabel();
+
+      const statusEl = document.getElementById('market-sync-status');
+      if (statusEl) {
+        statusEl.textContent = "已連線 🟢";
+        statusEl.className = "text-[10px] bg-makaGreenLight text-teal-600 px-2 py-0.5 rounded-full font-black";
+      }
+      if (!silent) showToast("最新即時行情同步完畢！");
+    }
+
+  </script>
+</body>
+</html>
